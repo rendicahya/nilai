@@ -80,6 +80,43 @@ export function pohonFolder(folders: Folder[]): PilihanFolder[] {
 	return hasil;
 }
 
+export type BarisPohon<K> =
+	| { jenis: 'folder'; folder: Folder; tingkat: number; punyaIsi: boolean }
+	| { jenis: 'kelas'; kelas: K; tingkat: number };
+
+/**
+ * Isi folder akar sebagai pohon yang diratakan: subfolder dulu, lalu kelas, pada tiap tingkat.
+ * Isi folder yang ada di `tertutup` tidak ditampilkan.
+ */
+export function ratakanPohon<K extends { folder?: string | null }>(
+	folders: Folder[],
+	kelas: K[],
+	akar: string | null,
+	tertutup: ReadonlySet<string>
+): BarisPohon<K>[] {
+	const kelasPer = new Map<string | null, K[]>();
+	for (const k of kelas) {
+		const f = folderSah(folders, k.folder);
+		const daftar = kelasPer.get(f);
+		if (daftar) daftar.push(k);
+		else kelasPer.set(f, [k]);
+	}
+	const hasil: BarisPohon<K>[] = [];
+	const dilihat = new Set<string>();
+	const jalan = (induk: string | null, tingkat: number) => {
+		for (const f of subfolder(folders, induk)) {
+			if (dilihat.has(f.id)) continue;
+			dilihat.add(f.id);
+			const punyaIsi = kelasPer.has(f.id) || folders.some((x) => x.induk === f.id);
+			hasil.push({ jenis: 'folder', folder: f, tingkat, punyaIsi });
+			if (!tertutup.has(f.id)) jalan(f.id, tingkat + 1);
+		}
+		for (const k of kelasPer.get(induk) ?? []) hasil.push({ jenis: 'kelas', kelas: k, tingkat });
+	};
+	jalan(akar, 0);
+	return hasil;
+}
+
 /** Pesan galat bila nama folder tidak boleh dipakai, null bila boleh. */
 export function cekNamaFolder(folders: Folder[], nama: string, induk: string | null, kecuali?: string): string | null {
 	const n = nama.trim();

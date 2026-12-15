@@ -8,7 +8,18 @@
 	import { appState, pesanGalat, type RingkasKelas } from '$lib/store.svelte';
 	import { router } from '$lib/router.svelte';
 	import { kelasBaru } from '$lib/domain/kelas';
-	import { cekNamaFolder, folderSah, jalurFolder, keturunan, labelJalur, subfolder, bandingNama } from '$lib/domain/folder';
+	import {
+		cekNamaFolder,
+		folderSah,
+		jalurFolder,
+		keturunan,
+		labelJalur,
+		ratakanPohon,
+		subfolder,
+		bandingNama,
+		type BarisPohon
+	} from '$lib/domain/folder';
+	import { SvelteSet } from 'svelte/reactivity';
 	import type { Folder } from '$lib/domain/types';
 	import { konfirmasi } from '$lib/konfirmasi.svelte';
 	import { toast } from 'svelte-sonner';
@@ -16,6 +27,8 @@
 	import FolderPlus from '@lucide/svelte/icons/folder-plus';
 	import FolderIcon from '@lucide/svelte/icons/folder';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import ChevronDown from '@lucide/svelte/icons/chevron-down';
+	import FolderOpen from '@lucide/svelte/icons/folder-open';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import Search from '@lucide/svelte/icons/search';
 	import Lock from '@lucide/svelte/icons/lock';
@@ -29,7 +42,6 @@
 	const tidakDitemukan = $derived(!!folderId && !sekarang && !appState.memuatDaftar);
 	const jalur = $derived(jalurFolder(appState.folders, sekarang));
 	const folderDiSini = $derived(subfolder(appState.folders, sekarang));
-	const kelasDiSini = $derived(appState.daftar.filter((k) => folderSah(appState.folders, k.folder) === sekarang));
 
 	let cari = $state('');
 	const hasilCari = $derived.by(() => {
@@ -40,8 +52,42 @@
 			kelas: appState.daftar.filter((k) => k.nama.toLowerCase().includes(q))
 		};
 	});
-	const barisFolder = $derived(hasilCari ? hasilCari.folder : folderDiSini);
-	const barisKelas = $derived(hasilCari ? hasilCari.kelas : kelasDiSini);
+
+	// Folder yang isinya disembunyikan di pohon; disimpan di peramban ini saja
+	const KUNCI_TERTUTUP = 'nilai.folderTertutup';
+	const tertutup = new SvelteSet<string>(muatTertutup());
+	function muatTertutup(): string[] {
+		try {
+			const v = JSON.parse(localStorage.getItem(KUNCI_TERTUTUP) ?? '[]');
+			return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
+		} catch {
+			return [];
+		}
+	}
+	$effect(() => {
+		try {
+			localStorage.setItem(KUNCI_TERTUTUP, JSON.stringify([...tertutup]));
+		} catch {
+			// penyimpanan peramban tidak tersedia; abaikan
+		}
+	});
+	function alihkan(id: string) {
+		if (tertutup.has(id)) tertutup.delete(id);
+		else tertutup.add(id);
+	}
+	function tutupSemua() {
+		for (const f of appState.folders) tertutup.add(f.id);
+	}
+
+	const baris = $derived<BarisPohon<RingkasKelas>[]>(
+		hasilCari
+			? [
+					...hasilCari.folder.map((folder) => ({ jenis: 'folder' as const, folder, tingkat: 0, punyaIsi: false })),
+					...hasilCari.kelas.map((kelas) => ({ jenis: 'kelas' as const, kelas, tingkat: 0 }))
+				]
+			: ratakanPohon(appState.folders, appState.daftar, sekarang, tertutup)
+	);
+	const adaSubfolder = $derived(folderDiSini.length > 0);
 
 	function isi(id: string) {
 		const f = appState.folders.filter((x) => x.induk === id).length;
@@ -261,7 +307,7 @@
 				{/each}
 			</h1>
 			<p class="text-muted-foreground text-xs">
-				Kelompokkan kelas ke dalam folder, mis. per prodi lalu per tahun akademik. Seret baris ke folder untuk memindahkan.
+				Kelompokkan kelas ke dalam folder, mis. per prodi lalu per tahun akademik. Klik panah untuk membuka atau menutup folder; seret baris ke folder untuk memindahkan.
 			</p>
 		</div>
 		<div class="flex items-center gap-2">
@@ -281,7 +327,17 @@
 			<table class="grid-table">
 				<thead>
 					<tr>
-						<th class="w-full">Nama</th>
+						<th class="w-full">
+							<div class="flex items-center justify-between gap-2">
+								<span>Nama</span>
+								{#if !hasilCari && adaSubfolder}
+									<span class="flex gap-2 text-xs font-normal">
+										<button type="button" class="text-muted-foreground hover:text-foreground" onclick={() => tertutup.clear()}>Buka semua</button>
+										<button type="button" class="text-muted-foreground hover:text-foreground" onclick={tutupSemua}>Tutup semua</button>
+									</span>
+								{/if}
+							</div>
+						</th>
 						<th class="num">Mahasiswa</th>
 						<th class="num">Komponen</th>
 						<th>Terakhir diubah</th>
@@ -291,7 +347,7 @@
 				<tbody>
 					{#if appState.memuatDaftar && appState.daftar.length === 0 && appState.folders.length === 0}
 						<tr><td colspan="5" class="text-muted-foreground py-6 text-center">Memuat…</td></tr>
-					{:else if barisFolder.length === 0 && barisKelas.length === 0}
+					{:else if baris.length === 0}
 						<tr>
 							<td colspan="5" class="text-muted-foreground py-8 text-center">
 								{#if hasilCari}
@@ -304,46 +360,74 @@
 							</td>
 						</tr>
 					{/if}
-					{#each barisFolder as f (f.id)}
-						<tr
-							draggable="true"
-							ondragstart={(e) => seret(e, { jenis: 'folder', folder: f })}
-							ondragend={selesaiSeret}
-							ondragover={(e) => lewat(e, f.id)}
-							ondragleave={() => (sasaran = undefined)}
-							ondrop={(e) => lepas(e, f.id)}
-							class={sasaran === f.id ? 'bg-primary/10 outline-primary outline-1 -outline-offset-1' : ''}
-						>
-							<td>
-								<a class="inline-flex items-center gap-1.5 font-medium hover:underline" href="#/folder/{f.id}">
-									<FolderIcon class="text-muted-foreground size-3.5 shrink-0" />
-									{f.nama}
-								</a>
-								<span class="text-muted-foreground ml-2 text-xs">
-									{#if hasilCari && f.induk}{labelJalur(appState.folders, f.induk)} ·{/if}
-									{isi(f.id)}
-								</span>
-							</td>
-							<td class="num"></td>
-							<td class="num"></td>
-							<td></td>
-							<td class="w-8 p-0!">{@render menu({ jenis: 'folder', folder: f })}</td>
-						</tr>
-					{/each}
-					{#each barisKelas as k (k.id)}
-						<tr draggable="true" ondragstart={(e) => seret(e, { jenis: 'kelas', kelas: k })} ondragend={selesaiSeret}>
-							<td>
-								<a class="text-primary font-medium hover:underline" href="#/kelas/{k.id}/mahasiswa">{k.nama}</a>
-								{#if k.terkunci}<Lock class="text-muted-foreground ml-1 inline size-3" />{/if}
-								{#if hasilCari && folderSah(appState.folders, k.folder)}
-									<span class="text-muted-foreground ml-2 text-xs">{labelJalur(appState.folders, k.folder)}</span>
-								{/if}
-							</td>
-							<td class="num">{k.jumlahMahasiswa}</td>
-							<td class="num">{k.jumlahKomponen}</td>
-							<td class="text-muted-foreground whitespace-nowrap">{k.diubah ? tgl.format(k.diubah) : ''}</td>
-							<td class="w-8 p-0!">{@render menu({ jenis: 'kelas', kelas: k })}</td>
-						</tr>
+					{#each baris as b (b.jenis === 'folder' ? `f:${b.folder.id}` : `k:${b.kelas.id}`)}
+						{#if b.jenis === 'folder'}
+							{@const f = b.folder}
+							{@const terbuka = !hasilCari && b.punyaIsi && !tertutup.has(f.id)}
+							<tr
+								draggable="true"
+								ondragstart={(e) => seret(e, { jenis: 'folder', folder: f })}
+								ondragend={selesaiSeret}
+								ondragover={(e) => lewat(e, f.id)}
+								ondragleave={() => (sasaran = undefined)}
+								ondrop={(e) => lepas(e, f.id)}
+								class={sasaran === f.id ? 'bg-primary/10 outline-primary outline-1 -outline-offset-1' : ''}
+							>
+								<td>
+									<div class="flex items-center gap-1" style="padding-left: {b.tingkat * 1.25}rem">
+										{#if !hasilCari && b.punyaIsi}
+											<button
+												type="button"
+												class="text-muted-foreground hover:text-foreground hover:bg-muted -my-1 grid size-5 shrink-0 place-items-center rounded-sm"
+												title={terbuka ? 'Tutup folder' : 'Buka folder'}
+												aria-expanded={terbuka}
+												onclick={() => alihkan(f.id)}
+											>
+												{#if terbuka}<ChevronDown class="size-3.5" />{:else}<ChevronRight class="size-3.5" />{/if}
+											</button>
+										{:else if !hasilCari}
+											<span class="size-5 shrink-0"></span>
+										{/if}
+										<a class="inline-flex min-w-0 items-center gap-1.5 font-medium hover:underline" href="#/folder/{f.id}">
+											{#if terbuka}
+												<FolderOpen class="text-muted-foreground size-3.5 shrink-0" />
+											{:else}
+												<FolderIcon class="text-muted-foreground size-3.5 shrink-0" />
+											{/if}
+											{f.nama}
+										</a>
+										{#if hasilCari || !terbuka}
+											<span class="text-muted-foreground ml-1 text-xs whitespace-nowrap">
+												{#if hasilCari && f.induk}{labelJalur(appState.folders, f.induk)} ·{/if}
+												{isi(f.id)}
+											</span>
+										{/if}
+									</div>
+								</td>
+								<td class="num"></td>
+								<td class="num"></td>
+								<td></td>
+								<td class="w-8 p-0!">{@render menu({ jenis: 'folder', folder: f })}</td>
+							</tr>
+						{:else}
+							{@const k = b.kelas}
+							<tr draggable="true" ondragstart={(e) => seret(e, { jenis: 'kelas', kelas: k })} ondragend={selesaiSeret}>
+								<td>
+									<div class="flex items-center gap-1" style="padding-left: {b.tingkat * 1.25}rem">
+										{#if !hasilCari && adaSubfolder}<span class="size-5 shrink-0"></span>{/if}
+										<a class="text-primary font-medium hover:underline" href="#/kelas/{k.id}/mahasiswa">{k.nama}</a>
+										{#if k.terkunci}<Lock class="text-muted-foreground ml-1 inline size-3" />{/if}
+										{#if hasilCari && folderSah(appState.folders, k.folder)}
+											<span class="text-muted-foreground ml-1 text-xs">{labelJalur(appState.folders, k.folder)}</span>
+										{/if}
+									</div>
+								</td>
+								<td class="num">{k.jumlahMahasiswa}</td>
+								<td class="num">{k.jumlahKomponen}</td>
+								<td class="text-muted-foreground whitespace-nowrap">{k.diubah ? tgl.format(k.diubah) : ''}</td>
+								<td class="w-8 p-0!">{@render menu({ jenis: 'kelas', kelas: k })}</td>
+							</tr>
+						{/if}
 					{/each}
 				</tbody>
 			</table>

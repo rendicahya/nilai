@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { bolehPindahFolder, cekNamaFolder, folderSah, jalurFolder, keturunan, labelJalur, pohonFolder, subfolder } from './folder';
+import { bolehPindahFolder, cekNamaFolder, folderSah, jalurFolder, keturunan, labelJalur, pohonFolder, ratakanPohon, subfolder } from './folder';
+import type { BarisPohon } from './folder';
 import type { Folder } from './types';
 
 const f = (id: string, nama: string, induk: string | null): Folder => ({ id, nama, induk, dibuat: 0 });
@@ -51,6 +52,31 @@ describe('folder', () => {
 			'1:ti26',
 			'2:a'
 		]);
+	});
+
+	it('pohon folder dan kelas yang diratakan', () => {
+		const kelas = [
+			{ id: 'k1', folder: 'a' },
+			{ id: 'k2', folder: 'ti' },
+			{ id: 'k3', folder: null },
+			{ id: 'k4', folder: 'hilang' }
+		];
+		const label = (b: BarisPohon<(typeof kelas)[number]>) =>
+			`${b.tingkat}:${b.jenis === 'folder' ? b.folder.id + (b.punyaIsi ? '+' : '') : b.kelas.id}`;
+		expect(ratakanPohon(folders, kelas, null, new Set()).map(label)).toEqual([
+			'0:si+',
+			'1:si26',
+			'0:ti+',
+			'1:ti25',
+			'1:ti26+',
+			'2:a+',
+			'3:k1',
+			'1:k2',
+			'0:k3',
+			'0:k4'
+		]);
+		// Folder tertutup: isinya disembunyikan; akar = folder yang sedang dibuka
+		expect(ratakanPohon(folders, kelas, 'ti', new Set(['ti26'])).map(label)).toEqual(['0:ti25', '0:ti26+', '0:k2']);
 	});
 
 	it('nama folder', () => {
