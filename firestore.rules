@@ -1,0 +1,25 @@
+rules_version = '2';
+
+// Data setiap dosen tersimpan di users/{uid}/kelas/{kelasId} dan hanya bisa dibaca
+// atau diubah oleh dosen itu sendiri (login Google). Selain itu semua ditolak.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/kelas/{kelasId} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.id == kelasId
+        && request.resource.data.nama is string
+        && request.resource.data.nama.size() > 0
+        && request.resource.data.nama.size() <= 200
+        && request.resource.data.mahasiswa is list
+        && request.resource.data.komponen is list
+        && request.resource.data.rekap is map
+        && request.resource.data.terkunci is bool;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
