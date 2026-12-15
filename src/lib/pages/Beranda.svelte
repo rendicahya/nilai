@@ -78,6 +78,13 @@
 	function tutupSemua() {
 		for (const f of appState.folders) tertutup.add(f.id);
 	}
+	// Dari hasil pencarian: kosongkan pencarian lalu buka pohon sampai folder itu
+	function tampilkan(f: Folder) {
+		const path = jalurFolder(appState.folders, f.id);
+		for (const x of path) tertutup.delete(x.id);
+		cari = '';
+		if (sekarang && !path.some((x) => x.id === sekarang)) router.pergi('/');
+	}
 
 	const baris = $derived<BarisPohon<RingkasKelas>[]>(
 		hasilCari
@@ -99,6 +106,14 @@
 	}
 
 	// --- Kelas baru ---
+	// Folder tempat kelas/folder baru dibuat: folder yang dibuka, atau folder dari menu baris
+	let indukBaru = $state<string | null>(null);
+
+	function bukaKelasBaru(induk: string | null) {
+		indukBaru = induk;
+		bukaBaru = true;
+	}
+
 	let bukaBaru = $state(false);
 	let nama = $state('');
 	let proses = $state(false);
@@ -110,7 +125,7 @@
 		proses = true;
 		try {
 			const k = kelasBaru(n);
-			k.folder = sekarang;
+			k.folder = indukBaru;
 			await appState.tulis(k);
 			bukaBaru = false;
 			nama = '';
@@ -126,12 +141,13 @@
 	let dialogFolder = $state(false);
 	let folderEdit = $state<Folder | null>(null);
 	let namaFolder = $state('');
-	const indukDialog = $derived(folderEdit ? folderSah(appState.folders, folderEdit.induk) : sekarang);
+	const indukDialog = $derived(folderEdit ? folderSah(appState.folders, folderEdit.induk) : indukBaru);
 	const galatFolder = $derived(
 		namaFolder.trim() ? cekNamaFolder(appState.folders, namaFolder, indukDialog, folderEdit?.id) : null
 	);
 
-	function folderBaru() {
+	function folderBaru(induk: string | null) {
+		indukBaru = induk;
 		folderEdit = null;
 		namaFolder = '';
 		dialogFolder = true;
@@ -149,7 +165,10 @@
 		proses = true;
 		try {
 			if (folderEdit) await appState.gantiNamaFolder(folderEdit.id, namaFolder);
-			else await appState.buatFolder(namaFolder, sekarang);
+			else {
+				await appState.buatFolder(namaFolder, indukBaru);
+				if (indukBaru) tertutup.delete(indukBaru);
+			}
 			dialogFolder = false;
 		} catch (err) {
 			toast.error(pesanGalat(err));
@@ -271,6 +290,9 @@
 		</DropdownMenu.Trigger>
 		<DropdownMenu.Content align="end">
 			{#if item.jenis === 'folder'}
+				<DropdownMenu.Item onclick={() => bukaKelasBaru(item.folder.id)}>Kelas baru di sini</DropdownMenu.Item>
+				<DropdownMenu.Item onclick={() => folderBaru(item.folder.id)}>Subfolder baru</DropdownMenu.Item>
+				<DropdownMenu.Separator />
 				<DropdownMenu.Item onclick={() => gantiNama(item.folder)}>Ganti nama</DropdownMenu.Item>
 			{/if}
 			<DropdownMenu.Item onclick={() => pindahkan(item)}>Pindahkan ke…</DropdownMenu.Item>
@@ -307,7 +329,7 @@
 				{/each}
 			</h1>
 			<p class="text-muted-foreground text-xs">
-				Kelompokkan kelas ke dalam folder, mis. per prodi lalu per tahun akademik. Klik panah untuk membuka atau menutup folder; seret baris ke folder untuk memindahkan.
+				Kelompokkan kelas ke dalam folder, mis. per prodi lalu per tahun akademik. Klik folder untuk membuka atau menutupnya; seret baris ke folder untuk memindahkan.
 			</p>
 		</div>
 		<div class="flex items-center gap-2">
@@ -315,8 +337,8 @@
 				<Search class="text-muted-foreground pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2" />
 				<Input class="w-52 pl-7" placeholder="Cari di semua folder" bind:value={cari} />
 			</div>
-			<Button variant="outline" onclick={folderBaru} disabled={tidakDitemukan}><FolderPlus /> Folder baru</Button>
-			<Button onclick={() => (bukaBaru = true)} disabled={tidakDitemukan}><Plus /> Kelas baru</Button>
+			<Button variant="outline" onclick={() => folderBaru(sekarang)} disabled={tidakDitemukan}><FolderPlus /> Folder baru</Button>
+			<Button onclick={() => bukaKelasBaru(sekarang)} disabled={tidakDitemukan}><Plus /> Kelas baru</Button>
 		</div>
 	</div>
 
@@ -388,14 +410,22 @@
 										{:else if !hasilCari}
 											<span class="size-5 shrink-0"></span>
 										{/if}
-										<a class="inline-flex min-w-0 items-center gap-1.5 font-medium hover:underline" href="#/folder/{f.id}">
+										<button
+											type="button"
+											class="inline-flex min-w-0 items-center gap-1.5 text-left font-medium {hasilCari || b.punyaIsi
+												? 'hover:underline'
+												: 'cursor-default'}"
+											title={hasilCari ? 'Tampilkan di pohon' : undefined}
+											aria-expanded={!hasilCari && b.punyaIsi ? terbuka : undefined}
+											onclick={() => (hasilCari ? tampilkan(f) : b.punyaIsi && alihkan(f.id))}
+										>
 											{#if terbuka}
 												<FolderOpen class="text-muted-foreground size-3.5 shrink-0" />
 											{:else}
 												<FolderIcon class="text-muted-foreground size-3.5 shrink-0" />
 											{/if}
 											{f.nama}
-										</a>
+										</button>
 										{#if hasilCari || !terbuka}
 											<span class="text-muted-foreground ml-1 text-xs whitespace-nowrap">
 												{#if hasilCari && f.induk}{labelJalur(appState.folders, f.induk)} ·{/if}
@@ -442,7 +472,7 @@
 				<Dialog.Title>Kelas baru</Dialog.Title>
 				<Dialog.Description>
 					Mis. "Pemrograman Web A — Ganjil 2026/2027".
-					{#if sekarang}Disimpan di folder <span class="text-foreground">{labelJalur(appState.folders, sekarang)}</span>.{/if}
+					{#if indukBaru}Disimpan di folder <span class="text-foreground">{labelJalur(appState.folders, indukBaru)}</span>.{/if}
 				</Dialog.Description>
 			</Dialog.Header>
 			<div class="grid gap-1.5">
@@ -465,7 +495,7 @@
 				<Dialog.Description>
 					Mis. "Teknik Informatika" atau "2026/2027 Ganjil".
 					{#if !folderEdit}
-						Dibuat di <span class="text-foreground">{sekarang ? labelJalur(appState.folders, sekarang) : 'tingkat teratas'}</span>.
+						Dibuat di <span class="text-foreground">{indukBaru ? labelJalur(appState.folders, indukBaru) : 'tingkat teratas'}</span>.
 					{/if}
 				</Dialog.Description>
 			</Dialog.Header>
