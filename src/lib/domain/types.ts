@@ -78,6 +78,8 @@ export interface PengaturanRekap {
 export interface Kelas {
 	id: string;
 	nama: string;
+	/** Huruf kelas paralel (A, B, …); null/kosong berarti tidak ada. */
+	paralel?: string | null;
 	dibuat: number;
 	diubah: number;
 	mahasiswa: Mahasiswa[];

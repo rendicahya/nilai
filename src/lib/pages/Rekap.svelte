@@ -5,7 +5,7 @@
 	import * as Alert from '$lib/components/ui/alert';
 	import { appState } from '$lib/store.svelte';
 	import { formatNilai, hitungRekap, type Statistik } from '$lib/domain/nilai';
-	import { nilaiKosong } from '$lib/domain/kelas';
+	import { namaKelas, nilaiKosong } from '$lib/domain/kelas';
 	import { warnaHuruf, warnaNilai } from '$lib/warna';
 	import { unduhCSV, type Sel } from '$lib/ekspor';
 	import type { Kelas } from '$lib/domain/types';
@@ -38,7 +38,7 @@
 		const stat: Sel[][] = barisStat.map(([label, key]) => ['', '', label, ...r.statKomponen.map((s) => s[key]), r.statAkhir[key], '']);
 		const adj: Sel[] = ['', '', 'Adjust', ...r.komponen.map((k) => kelas.rekap.adjust[k.id] ?? 0), kelas.rekap.adjust['akhir'] ?? 0, ''];
 		const bobot: Sel[] = ['', '', 'Bobot (%)', ...r.bobot, r.total, ''];
-		unduhCSV(`Rekap ${kelas.nama}`, [header, ...isi, ...stat, adj, bobot]);
+		unduhCSV(`Rekap ${namaKelas(kelas)}`, [header, ...isi, ...stat, adj, bobot]);
 	}
 </script>
 
@@ -77,7 +77,7 @@
 			{/if}
 		</div>
 
-		<h2 class="mb-2 hidden text-sm font-semibold print:block">Rekap nilai — {kelas.nama}</h2>
+		<h2 class="mb-2 hidden text-sm font-semibold print:block">Rekap nilai — {namaKelas(kelas)}</h2>
 		<div class="inline-block max-w-full overflow-auto border bg-card print:overflow-visible">
 			<table class="grid-table">
 				<thead>

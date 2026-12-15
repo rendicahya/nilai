@@ -3,6 +3,7 @@
 	import { appState } from '$lib/store.svelte';
 	import { router } from '$lib/router.svelte';
 	import { jalurFolder } from '$lib/domain/folder';
+	import { namaKelas } from '$lib/domain/kelas';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Lock from '@lucide/svelte/icons/lock';
 
@@ -31,7 +32,7 @@
 			>
 		{/each}
 		<ChevronRight class="text-muted-foreground size-3.5 shrink-0" />
-		<span class="truncate font-medium">{appState.kelas.nama}</span>
+		<span class="truncate font-medium">{namaKelas(appState.kelas)}</span>
 		{#if appState.kelas.terkunci}
 			<span class="text-muted-foreground inline-flex items-center gap-1 text-xs"><Lock class="size-3" /> Terkunci</span>
 		{/if}

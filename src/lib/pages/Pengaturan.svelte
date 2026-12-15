@@ -8,18 +8,38 @@
 	import { appState, pesanGalat } from '$lib/store.svelte';
 	import { router } from '$lib/router.svelte';
 	import { konfirmasi } from '$lib/konfirmasi.svelte';
-	import { salinStruktur } from '$lib/domain/kelas';
+	import { namaKelas, paralelBerikutnya, salinStruktur } from '$lib/domain/kelas';
+	import { folderSah } from '$lib/domain/folder';
+	import PilihParalel from '$lib/components/PilihParalel.svelte';
+	import { untrack } from 'svelte';
 	import type { Kelas } from '$lib/domain/types';
 	import { toast } from 'svelte-sonner';
 
 	let { kelas }: { kelas: Kelas } = $props();
 
 	let nama = $state('');
+	let paralel = $state('');
 	$effect(() => {
 		nama = kelas.nama;
+		paralel = kelas.paralel ?? '';
 	});
+	const namaBerubah = $derived(nama.trim() !== kelas.nama || paralel !== (kelas.paralel ?? ''));
 
 	let namaSalin = $state('');
+	let paralelSalin = $state('');
+	// Isian awal salinan: nama sama dengan huruf paralel berikutnya di folder yang sama
+	// (sekali per kelas, supaya isian tidak tertimpa saat kelas tersimpan otomatis)
+	$effect(() => {
+		void kelas.id;
+		untrack(() => {
+			namaSalin = kelas.nama;
+			const folder = folderSah(appState.folders, kelas.folder);
+			const dipakai = appState.daftar
+				.filter((x) => x.nama === kelas.nama && folderSah(appState.folders, x.folder) === folder)
+				.map((x) => x.paralel);
+			paralelSalin = paralelBerikutnya([...dipakai, kelas.paralel]) ?? '';
+		});
+	});
 	let pertahankanMahasiswa = $state(false);
 	let pertahankanKunci = $state(true);
 	let proses = $state(false);
@@ -28,8 +48,11 @@
 	function simpanNama(e: Event) {
 		e.preventDefault();
 		const n = nama.trim();
-		if (!n || n === kelas.nama) return;
-		appState.ubah((k) => (k.nama = n), true);
+		if (!n || !namaBerubah) return;
+		appState.ubah((k) => {
+			k.nama = n;
+			k.paralel = paralel || null;
+		}, true);
 		toast.success('Nama kelas diganti.');
 	}
 
@@ -49,10 +72,9 @@
 		proses = true;
 		try {
 			await appState.simpanSekarang();
-			const baru = salinStruktur($state.snapshot(kelas) as Kelas, { nama: n, pertahankanMahasiswa, pertahankanKunci });
+			const baru = salinStruktur($state.snapshot(kelas) as Kelas, { nama: n, paralel: paralelSalin || null, pertahankanMahasiswa, pertahankanKunci });
 			await appState.tulis(baru);
-			toast.success(`Kelas "${n}" dibuat.`);
-			namaSalin = '';
+			toast.success(`Kelas "${namaKelas(baru)}" dibuat.`);
 			router.pergi(`/kelas/${baru.id}/mahasiswa`);
 		} catch (err) {
 			toast.error(pesanGalat(err));
@@ -62,7 +84,7 @@
 	}
 
 	async function hapus() {
-		const ok = await konfirmasi({ judul: 'Hapus kelas', pesan: `Kelas "${kelas.nama}" beserta seluruh nilainya akan dihapus permanen.`, tombol: 'Hapus kelas', bahaya: true });
+		const ok = await konfirmasi({ judul: 'Hapus kelas', pesan: `Kelas "${namaKelas(kelas)}" beserta seluruh nilainya akan dihapus permanen.`, tombol: 'Hapus kelas', bahaya: true });
 		if (!ok) return;
 		try {
 			await appState.hapus(kelas.id);
@@ -76,10 +98,13 @@
 <Halaman judul="Pengaturan kelas">
 	<div class="grid max-w-xl gap-6">
 		<form onsubmit={simpanNama} class="grid gap-1.5">
-			<Label for="nama-kelas">Nama kelas</Label>
-			<div class="flex gap-2">
+			<div class="grid grid-cols-[1fr_auto_auto] items-center gap-x-2 gap-y-1.5">
+				<Label for="nama-kelas">Nama kelas</Label>
+				<Label for="paralel-kelas">Paralel</Label>
+				<span></span>
 				<Input id="nama-kelas" bind:value={nama} maxlength={200} />
-				<Button type="submit" variant="outline" disabled={!nama.trim() || nama.trim() === kelas.nama}>Simpan</Button>
+				<PilihParalel id="paralel-kelas" bind:value={paralel} />
+				<Button type="submit" variant="outline" disabled={!nama.trim() || !namaBerubah}>Simpan</Button>
 			</div>
 		</form>
 
@@ -109,8 +134,12 @@
 				Komponen nilai, bobot, batas nilai huruf, serta pilihan dan urutan rekap ikut tersalin. Semua isian nilai, jawaban, nilai
 				remedial, centang tugas, dan adjust dikosongkan.
 			</p>
-			<Label for="nama-salin" class="mt-1">Nama kelas baru</Label>
-			<Input id="nama-salin" bind:value={namaSalin} maxlength={200} placeholder="Pemrograman Web B — Ganjil 2026/2027" />
+			<div class="mt-1 grid grid-cols-[1fr_auto] gap-x-2 gap-y-1.5">
+				<Label for="nama-salin">Nama kelas baru</Label>
+				<Label for="paralel-salin">Paralel</Label>
+				<Input id="nama-salin" bind:value={namaSalin} maxlength={200} placeholder="Pemrograman Web" />
+				<PilihParalel id="paralel-salin" bind:value={paralelSalin} />
+			</div>
 			<label class="flex items-center gap-2"><Checkbox bind:checked={pertahankanMahasiswa} /> Pertahankan daftar mahasiswa</label>
 			{#if adaPG}
 				<label class="flex items-center gap-2"><Checkbox bind:checked={pertahankanKunci} /> Pertahankan kunci jawaban pilihan ganda</label>

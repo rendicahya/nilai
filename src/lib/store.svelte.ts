@@ -10,6 +10,7 @@ import { pengaturanRekapAwal } from './domain/nilai';
 export interface RingkasKelas {
 	id: string;
 	nama: string;
+	paralel: string | null;
 	jumlahMahasiswa: number;
 	jumlahKomponen: number;
 	diubah: number;
@@ -97,6 +98,7 @@ class Aplikasi {
 					return {
 						id: d.id,
 						nama: k.nama,
+						paralel: k.paralel ?? null,
 						jumlahMahasiswa: k.mahasiswa?.length ?? 0,
 						jumlahKomponen: k.komponen?.length ?? 0,
 						diubah: k.diubah ?? 0,
@@ -156,19 +158,24 @@ class Aplikasi {
 		this.folders = this.folders.filter((x) => x.id !== id);
 	}
 
+	/** Membaca satu kelas utuh tanpa membukanya (mis. untuk disalin strukturnya). */
+	async ambil(id: string): Promise<Kelas> {
+		const snap = await getDoc(doc(this.koleksi(), id));
+		if (!snap.exists()) throw new Error('Kelas tidak ditemukan.');
+		const k = snap.data() as Kelas;
+		k.rekap = { ...pengaturanRekapAwal(), ...(k.rekap ?? {}) };
+		k.mahasiswa ??= [];
+		k.komponen ??= [];
+		return k;
+	}
+
 	async buka(id: string) {
 		if (this.kelas?.id === id) return;
 		await this.simpanSekarang();
 		this.memuatKelas = true;
 		this.kelas = null;
 		try {
-			const snap = await getDoc(doc(this.koleksi(), id));
-			if (!snap.exists()) throw new Error('Kelas tidak ditemukan.');
-			const k = snap.data() as Kelas;
-			k.rekap = { ...pengaturanRekapAwal(), ...(k.rekap ?? {}) };
-			k.mahasiswa ??= [];
-			k.komponen ??= [];
-			this.kelas = k;
+			this.kelas = await this.ambil(id);
 			this.statusSimpan = 'tersimpan';
 		} catch (e) {
 			this.galat = pesanGalat(e);
@@ -223,7 +230,7 @@ class Aplikasi {
 			// Bila ada perubahan baru selama menyimpan, statusnya sudah 'belum' lagi
 			if (this.statusSimpan === 'menyimpan') this.statusSimpan = 'tersimpan';
 			const r = this.daftar.find((x) => x.id === data.id);
-			if (r) Object.assign(r, { nama: data.nama, jumlahMahasiswa: data.mahasiswa.length, jumlahKomponen: data.komponen.length, diubah: data.diubah, terkunci: data.terkunci });
+			if (r) Object.assign(r, { nama: data.nama, paralel: data.paralel ?? null, jumlahMahasiswa: data.mahasiswa.length, jumlahKomponen: data.komponen.length, diubah: data.diubah, terkunci: data.terkunci });
 		} catch (e) {
 			this.statusSimpan = 'gagal';
 			this.galat = pesanGalat(e);

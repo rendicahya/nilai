@@ -7,9 +7,28 @@ export function idBaru(): string {
 	return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 }
 
-export function kelasBaru(nama: string): Kelas {
+export function kelasBaru(nama: string, paralel: string | null = null): Kelas {
 	const now = Date.now();
-	return { id: idBaru(), nama, dibuat: now, diubah: now, mahasiswa: [], komponen: [], rekap: pengaturanRekapAwal(), terkunci: false };
+	return { id: idBaru(), nama, paralel, dibuat: now, diubah: now, mahasiswa: [], komponen: [], rekap: pengaturanRekapAwal(), terkunci: false };
+}
+
+/** Huruf yang bisa dipilih sebagai kelas paralel. */
+export const HURUF_PARALEL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+
+/** Nama yang ditampilkan: nama kelas diikuti huruf paralel bila ada, mis. "Pemrograman Web B". */
+export function namaKelas(k: { nama: string; paralel?: string | null }): string {
+	return k.paralel ? `${k.nama} ${k.paralel}` : k.nama;
+}
+
+/** Huruf paralel pertama yang belum dipakai; null bila semua sudah terpakai. */
+export function paralelBerikutnya(dipakai: (string | null | undefined)[]): string | null {
+	const set = new Set(dipakai);
+	return HURUF_PARALEL.find((h) => !set.has(h)) ?? null;
+}
+
+/** Urutan kelas di pohon: nama, lalu huruf paralel (tanpa huruf lebih dulu). */
+export function bandingKelas(a: { nama: string; paralel?: string | null }, b: { nama: string; paralel?: string | null }): number {
+	return a.nama.localeCompare(b.nama, 'id', { numeric: true, sensitivity: 'base' }) || (a.paralel ?? '').localeCompare(b.paralel ?? '');
 }
 
 export function parseDaftar(teks: string): string[] {
@@ -169,6 +188,7 @@ export function parseDaftarMahasiswa(teks: string): { nim: string; nama: string 
 
 export interface OpsiSalin {
 	nama: string;
+	paralel?: string | null;
 	pertahankanMahasiswa: boolean;
 	pertahankanKunci: boolean;
 }
@@ -179,6 +199,7 @@ export function salinStruktur(asal: Kelas, opsi: OpsiSalin): Kelas {
 	const now = Date.now();
 	salin.id = idBaru();
 	salin.nama = opsi.nama;
+	salin.paralel = opsi.paralel ?? null;
 	salin.dibuat = now;
 	salin.diubah = now;
 	salin.terkunci = false;

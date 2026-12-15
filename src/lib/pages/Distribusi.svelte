@@ -5,6 +5,7 @@
 	import { warnaHuruf, warnaNilai } from '$lib/warna';
 	import { unduhCSV, type Sel } from '$lib/ekspor';
 	import type { Kelas } from '$lib/domain/types';
+	import { namaKelas } from '$lib/domain/kelas';
 	import Download from '@lucide/svelte/icons/download';
 	import Printer from '@lucide/svelte/icons/printer';
 
@@ -39,7 +40,7 @@
 			['Komponen', 'Rata-rata', 'Median', 'Min', 'Max', 'Std. Dev', '% Lulus', ...d.huruf],
 			...d.perKomponen.map((k) => [k.label, k.rata, k.median, k.min, k.max, k.stdev, formatPersen(k.persenLulus), ...d.huruf.map((h) => k.huruf[h])])
 		];
-		unduhCSV(`Distribusi ${kelas.nama}`, rows);
+		unduhCSV(`Distribusi ${namaKelas(kelas)}`, rows);
 	}
 </script>
 

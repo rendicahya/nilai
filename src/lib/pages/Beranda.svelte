@@ -7,7 +7,9 @@
 	import PindahFolder from '$lib/components/PindahFolder.svelte';
 	import { appState, pesanGalat, type RingkasKelas } from '$lib/store.svelte';
 	import { router } from '$lib/router.svelte';
-	import { kelasBaru } from '$lib/domain/kelas';
+	import { bandingKelas, kelasBaru, namaKelas, paralelBerikutnya, salinStruktur } from '$lib/domain/kelas';
+	import PilihParalel from '$lib/components/PilihParalel.svelte';
+	import { Checkbox } from '$lib/components/ui/checkbox';
 	import {
 		cekNamaFolder,
 		folderSah,
@@ -40,13 +42,16 @@
 	const jalur = $derived(jalurFolder(appState.folders, dipilih));
 	const adaSubfolder = $derived(subfolder(appState.folders, null).length > 0);
 
+	// Kelas paralel (A, B, …) berdampingan: urut nama lalu huruf paralel
+	const urutKelas = $derived([...appState.daftar].sort(bandingKelas));
+
 	let cari = $state('');
 	const hasilCari = $derived.by(() => {
 		const q = cari.trim().toLowerCase();
 		if (!q) return null;
 		return {
 			folder: appState.folders.filter((f) => f.nama.toLowerCase().includes(q)).sort((a, b) => bandingNama(a.nama, b.nama)),
-			kelas: appState.daftar.filter((k) => k.nama.toLowerCase().includes(q))
+			kelas: urutKelas.filter((k) => namaKelas(k).toLowerCase().includes(q))
 		};
 	});
 
@@ -108,7 +113,7 @@
 					...hasilCari.folder.map((folder) => ({ jenis: 'folder' as const, folder, tingkat: 0, punyaIsi: false })),
 					...hasilCari.kelas.map((kelas) => ({ jenis: 'kelas' as const, kelas, tingkat: 0 }))
 				]
-			: ratakanPohon(appState.folders, appState.daftar, null, tertutup)
+			: ratakanPohon(appState.folders, urutKelas, null, tertutup)
 	);
 
 	function isi(id: string) {
@@ -126,12 +131,44 @@
 
 	function bukaKelasBaru(induk: string | null) {
 		indukBaru = induk;
+		asalParalel = null;
+		nama = '';
+		paralel = '';
+		bukaBaru = true;
+	}
+
+	// Kelas paralel baru: nama dan folder sama, huruf berikutnya yang belum dipakai
+	function bukaParalel(k: RingkasKelas) {
+		const folder = folderSah(appState.folders, k.folder);
+		const saudara = appState.daftar.filter((x) => x.nama === k.nama && folderSah(appState.folders, x.folder) === folder);
+		indukBaru = folder;
+		asalParalel = k;
+		nama = k.nama;
+		paralel = paralelBerikutnya(saudara.map((x) => x.paralel)) ?? '';
+		salinDariAsal = true;
 		bukaBaru = true;
 	}
 
 	let bukaBaru = $state(false);
 	let nama = $state('');
+	let paralel = $state('');
+	let asalParalel = $state<RingkasKelas | null>(null);
+	let salinDariAsal = $state(true);
 	let proses = $state(false);
+
+	// Kelas lain di folder yang sama dengan nama dan huruf paralel yang sama
+	const kembar = $derived.by(() => {
+		const n = nama.trim().toLowerCase();
+		if (!n) return null;
+		return (
+			appState.daftar.find(
+				(x) =>
+					x.nama.trim().toLowerCase() === n &&
+					(x.paralel ?? '') === paralel &&
+					folderSah(appState.folders, x.folder) === indukBaru
+			) ?? null
+		);
+	});
 
 	async function buat(e: Event) {
 		e.preventDefault();
@@ -139,11 +176,14 @@
 		if (!n) return;
 		proses = true;
 		try {
-			const k = kelasBaru(n);
+			const p = paralel || null;
+			const k =
+				asalParalel && salinDariAsal
+					? salinStruktur(await appState.ambil(asalParalel.id), { nama: n, paralel: p, pertahankanMahasiswa: false, pertahankanKunci: true })
+					: kelasBaru(n, p);
 			k.folder = indukBaru;
 			await appState.tulis(k);
 			bukaBaru = false;
-			nama = '';
 			router.pergi(`/kelas/${k.id}/mahasiswa`);
 		} catch (err) {
 			toast.error(pesanGalat(err));
@@ -213,7 +253,7 @@
 				if (folderSah(appState.folders, item.kelas.folder) === tujuan) return;
 				await appState.pindahKelas(item.kelas.id, tujuan);
 			}
-			const n = item.jenis === 'folder' ? item.folder.nama : item.kelas.nama;
+			const n = item.jenis === 'folder' ? item.folder.nama : namaKelas(item.kelas);
 			toast.success(`"${n}" dipindahkan ke ${tujuan ? labelJalur(appState.folders, tujuan) : 'Semua kelas'}.`);
 		} catch (err) {
 			toast.error(pesanGalat(err));
@@ -233,7 +273,7 @@
 
 	function seret(e: DragEvent, item: Item) {
 		diseret = item;
-		e.dataTransfer?.setData('text/plain', item.jenis === 'folder' ? item.folder.nama : item.kelas.nama);
+		e.dataTransfer?.setData('text/plain', item.jenis === 'folder' ? item.folder.nama : namaKelas(item.kelas));
 		if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
 	}
 
@@ -309,13 +349,16 @@
 				<DropdownMenu.Item onclick={() => folderBaru(item.folder.id)}>Subfolder baru</DropdownMenu.Item>
 				<DropdownMenu.Separator />
 				<DropdownMenu.Item onclick={() => gantiNama(item.folder)}>Ganti nama</DropdownMenu.Item>
+			{:else}
+				<DropdownMenu.Item onclick={() => bukaParalel(item.kelas)}>Kelas paralel baru</DropdownMenu.Item>
+				<DropdownMenu.Separator />
 			{/if}
 			<DropdownMenu.Item onclick={() => pindahkan(item)}>Pindahkan ke…</DropdownMenu.Item>
 			<DropdownMenu.Separator />
 			{#if item.jenis === 'folder'}
 				<DropdownMenu.Item variant="destructive" onclick={() => hapusFolder(item.folder)}>Hapus folder</DropdownMenu.Item>
 			{:else}
-				<DropdownMenu.Item variant="destructive" onclick={() => hapus(item.kelas.id, item.kelas.nama)}>Hapus kelas</DropdownMenu.Item>
+				<DropdownMenu.Item variant="destructive" onclick={() => hapus(item.kelas.id, namaKelas(item.kelas))}>Hapus kelas</DropdownMenu.Item>
 			{/if}
 		</DropdownMenu.Content>
 	</DropdownMenu.Root>
@@ -460,7 +503,7 @@
 								<td>
 									<div class="flex items-center gap-1" style="padding-left: {b.tingkat * 1.25}rem">
 										{#if !hasilCari && adaSubfolder}<span class="size-5 shrink-0"></span>{/if}
-										<a class="text-primary font-medium hover:underline" href="#/kelas/{k.id}/mahasiswa">{k.nama}</a>
+										<a class="text-primary font-medium hover:underline" href="#/kelas/{k.id}/mahasiswa">{namaKelas(k)}</a>
 										{#if k.terkunci}<Lock class="text-muted-foreground ml-1 inline size-3" />{/if}
 										{#if hasilCari && folderSah(appState.folders, k.folder)}
 											<span class="text-muted-foreground ml-1 text-xs">{labelJalur(appState.folders, k.folder)}</span>
@@ -483,16 +526,30 @@
 	<Dialog.Content>
 		<form onsubmit={buat} class="grid gap-4">
 			<Dialog.Header>
-				<Dialog.Title>Kelas baru</Dialog.Title>
+				<Dialog.Title>{asalParalel ? 'Kelas paralel baru' : 'Kelas baru'}</Dialog.Title>
 				<Dialog.Description>
-					Mis. "Pemrograman Web A — Ganjil 2026/2027".
+					{#if !asalParalel}Mis. "Pemrograman Web" dengan kelas paralel A.{/if}
 					{#if indukBaru}Disimpan di folder <span class="text-foreground">{labelJalur(appState.folders, indukBaru)}</span>.{/if}
 				</Dialog.Description>
 			</Dialog.Header>
-			<div class="grid gap-1.5">
-				<Label for="nama-kelas">Nama kelas</Label>
-				<Input id="nama-kelas" bind:value={nama} maxlength={200} autofocus />
+			<div class="flex gap-3">
+				<div class="grid flex-1 gap-1.5">
+					<Label for="nama-kelas">Nama kelas</Label>
+					<Input id="nama-kelas" bind:value={nama} maxlength={200} autofocus={!asalParalel} />
+				</div>
+				<div class="grid gap-1.5">
+					<Label for="paralel-kelas">Paralel</Label>
+					<PilihParalel id="paralel-kelas" bind:value={paralel} />
+				</div>
 			</div>
+			{#if kembar}
+				<p class="text-muted-foreground -mt-2 text-xs">Kelas "{namaKelas(kembar)}" sudah ada di folder ini.</p>
+			{/if}
+			{#if asalParalel}
+				<label class="flex items-center gap-2">
+					<Checkbox bind:checked={salinDariAsal} /> Salin komponen, bobot, dan batas nilai dari {namaKelas(asalParalel)}
+				</label>
+			{/if}
 			<Dialog.Footer>
 				<Button type="button" variant="outline" onclick={() => (bukaBaru = false)}>Batal</Button>
 				<Button type="submit" disabled={proses || !nama.trim()}>Buat kelas</Button>
@@ -532,7 +589,7 @@
 	{@const item = dipindah}
 	<PindahFolder
 		bind:open={bukaPindah}
-		nama={item.jenis === 'folder' ? item.folder.nama : item.kelas.nama}
+		nama={item.jenis === 'folder' ? item.folder.nama : namaKelas(item.kelas)}
 		folders={appState.folders}
 		asal={folderSah(appState.folders, item.jenis === 'folder' ? item.folder.induk : item.kelas.folder)}
 		larang={item.jenis === 'folder' ? keturunan(appState.folders, item.folder.id) : new Set()}
