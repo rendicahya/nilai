@@ -29,6 +29,8 @@ class Aplikasi {
 	memuatKelas = $state(false);
 	statusSimpan = $state<StatusSimpan>('tersimpan');
 	galat = $state<string | null>(null);
+	/** Folder yang disorot di pohon Beranda; tempat kelas/folder baru dibuat. */
+	folderDipilih = $state<string | null>(null);
 
 	private timer: ReturnType<typeof setTimeout> | null = null;
 

@@ -1,6 +1,5 @@
 // Router berbasis hash, cocok untuk GitHub Pages (tanpa rewrite server).
-// #/                      daftar kelas (tingkat teratas)
-// #/folder/<id>           isi folder
+// #/                      pohon folder dan kelas
 // #/kelas/<id>/<hal...>   halaman di dalam kelas
 
 class Router {

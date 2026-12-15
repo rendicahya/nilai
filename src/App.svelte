@@ -20,7 +20,14 @@
 	});
 
 	const kelasId = $derived(router.bagian[0] === 'kelas' ? router.bagian[1] : null);
-	const folderId = $derived(router.bagian[0] === 'folder' ? (router.bagian[1] ?? null) : null);
+
+	// Tautan lama #/folder/<id>: folder tidak punya halaman sendiri lagi, cukup disorot di pohon
+	$effect(() => {
+		if (router.bagian[0] === 'folder') {
+			appState.folderDipilih = router.bagian[1] ?? null;
+			router.pergi('/');
+		}
+	});
 </script>
 
 <Toaster position="bottom-right" />
@@ -47,7 +54,7 @@
 					<KelasView id={kelasId} />
 				{/key}
 			{:else}
-				<Beranda {folderId} />
+				<Beranda />
 			{/if}
 		</div>
 	</div>

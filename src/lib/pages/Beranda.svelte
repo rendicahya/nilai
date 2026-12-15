@@ -33,15 +33,12 @@
 	import Search from '@lucide/svelte/icons/search';
 	import Lock from '@lucide/svelte/icons/lock';
 
-	let { folderId }: { folderId: string | null } = $props();
-
 	const tgl = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
 
-	// Folder yang dibuka; id tak dikenal (mis. sudah dihapus) ditangani terpisah
-	const sekarang = $derived(folderSah(appState.folders, folderId));
-	const tidakDitemukan = $derived(!!folderId && !sekarang && !appState.memuatDaftar);
-	const jalur = $derived(jalurFolder(appState.folders, sekarang));
-	const folderDiSini = $derived(subfolder(appState.folders, sekarang));
+	// Folder yang disorot; id tak dikenal (mis. sudah dihapus) dianggap tidak ada yang disorot
+	const dipilih = $derived(folderSah(appState.folders, appState.folderDipilih));
+	const jalur = $derived(jalurFolder(appState.folders, dipilih));
+	const adaSubfolder = $derived(subfolder(appState.folders, null).length > 0);
 
 	let cari = $state('');
 	const hasilCari = $derived.by(() => {
@@ -78,13 +75,32 @@
 	function tutupSemua() {
 		for (const f of appState.folders) tertutup.add(f.id);
 	}
-	// Dari hasil pencarian: kosongkan pencarian lalu buka pohon sampai folder itu
-	function tampilkan(f: Folder) {
-		const path = jalurFolder(appState.folders, f.id);
-		for (const x of path) tertutup.delete(x.id);
-		cari = '';
-		if (sekarang && !path.some((x) => x.id === sekarang)) router.pergi('/');
+	// Klik folder di pohon: sorot, lalu buka/tutup isinya
+	function klikFolder(f: Folder, punyaIsi: boolean) {
+		appState.folderDipilih = f.id;
+		if (punyaIsi) alihkan(f.id);
 	}
+	// Dari hasil pencarian: kosongkan pencarian, sorot folder itu, dan buka pohon sampai ke isinya
+	function tampilkan(f: Folder) {
+		for (const x of jalurFolder(appState.folders, f.id)) tertutup.delete(x.id);
+		appState.folderDipilih = f.id;
+		cari = '';
+	}
+	// Datang dari tautan folder di bilah atas: buka pohon sampai folder yang disorot (sekali, setelah folder dimuat)
+	let perluBuka = true;
+	$effect(() => {
+		if (!perluBuka) return;
+		const id = appState.folderDipilih;
+		if (!id) {
+			perluBuka = false;
+			return;
+		}
+		const path = jalurFolder(appState.folders, id);
+		if (path.length) {
+			for (const x of path) tertutup.delete(x.id);
+			perluBuka = false;
+		}
+	});
 
 	const baris = $derived<BarisPohon<RingkasKelas>[]>(
 		hasilCari
@@ -92,9 +108,8 @@
 					...hasilCari.folder.map((folder) => ({ jenis: 'folder' as const, folder, tingkat: 0, punyaIsi: false })),
 					...hasilCari.kelas.map((kelas) => ({ jenis: 'kelas' as const, kelas, tingkat: 0 }))
 				]
-			: ratakanPohon(appState.folders, appState.daftar, sekarang, tertutup)
+			: ratakanPohon(appState.folders, appState.daftar, null, tertutup)
 	);
-	const adaSubfolder = $derived(folderDiSini.length > 0);
 
 	function isi(id: string) {
 		const f = appState.folders.filter((x) => x.induk === id).length;
@@ -106,7 +121,7 @@
 	}
 
 	// --- Kelas baru ---
-	// Folder tempat kelas/folder baru dibuat: folder yang dibuka, atau folder dari menu baris
+	// Folder tempat kelas/folder baru dibuat: folder yang disorot, atau folder dari menu baris
 	let indukBaru = $state<string | null>(null);
 
 	function bukaKelasBaru(induk: string | null) {
@@ -307,14 +322,16 @@
 {/snippet}
 
 {#snippet remah(id: string | null, label: string, aktif: boolean)}
-	<a
-		href={id ? `#/folder/${id}` : '#/'}
+	<button
+		type="button"
+		title={id ? undefined : 'Hapus sorotan; kelas dan folder baru dibuat di tingkat teratas'}
+		onclick={() => (appState.folderDipilih = id)}
 		class="rounded-sm px-1 {aktif ? 'text-foreground font-semibold' : 'text-muted-foreground hover:text-foreground'} {sasaran === id
 			? 'bg-primary/15 outline-primary outline-1'
 			: ''}"
 		ondragover={(e) => lewat(e, id)}
 		ondragleave={() => (sasaran = undefined)}
-		ondrop={(e) => lepas(e, id)}>{label}</a
+		ondrop={(e) => lepas(e, id)}>{label}</button
 	>
 {/snippet}
 
@@ -322,14 +339,14 @@
 	<div class="flex flex-wrap items-end justify-between gap-3">
 		<div class="min-w-0">
 			<h1 class="-mx-1 flex flex-wrap items-center gap-0.5 text-base">
-				{@render remah(null, 'Semua kelas', !sekarang)}
+				{@render remah(null, 'Semua kelas', !dipilih)}
 				{#each jalur as f (f.id)}
 					<ChevronRight class="text-muted-foreground size-3.5 shrink-0" />
-					{@render remah(f.id, f.nama, f.id === sekarang)}
+					{@render remah(f.id, f.nama, f.id === dipilih)}
 				{/each}
 			</h1>
 			<p class="text-muted-foreground text-xs">
-				Kelompokkan kelas ke dalam folder, mis. per prodi lalu per tahun akademik. Klik folder untuk membuka atau menutupnya; seret baris ke folder untuk memindahkan.
+				Klik folder untuk menyorot dan membuka/menutupnya; kelas dan folder baru dibuat di folder yang disorot. Seret baris ke folder untuk memindahkan.
 			</p>
 		</div>
 		<div class="flex items-center gap-2">
@@ -337,15 +354,12 @@
 				<Search class="text-muted-foreground pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2" />
 				<Input class="w-52 pl-7" placeholder="Cari di semua folder" bind:value={cari} />
 			</div>
-			<Button variant="outline" onclick={() => folderBaru(sekarang)} disabled={tidakDitemukan}><FolderPlus /> Folder baru</Button>
-			<Button onclick={() => bukaKelasBaru(sekarang)} disabled={tidakDitemukan}><Plus /> Kelas baru</Button>
+			<Button variant="outline" onclick={() => folderBaru(dipilih)}><FolderPlus /> Folder baru</Button>
+			<Button onclick={() => bukaKelasBaru(dipilih)}><Plus /> Kelas baru</Button>
 		</div>
 	</div>
 
-	{#if tidakDitemukan}
-		<p class="text-muted-foreground mt-6">Folder tidak ditemukan. <a href="#/" class="text-primary hover:underline">Kembali ke semua kelas</a>.</p>
-	{:else}
-		<div class="mt-4 overflow-x-auto border bg-card">
+	<div class="mt-4 overflow-x-auto border bg-card">
 			<table class="grid-table">
 				<thead>
 					<tr>
@@ -374,8 +388,6 @@
 							<td colspan="5" class="text-muted-foreground py-8 text-center">
 								{#if hasilCari}
 									Tidak ada folder atau kelas yang cocok dengan "{cari.trim()}".
-								{:else if sekarang}
-									Folder ini masih kosong.
 								{:else}
 									Belum ada kelas. Klik <span class="text-foreground font-medium">Kelas baru</span> untuk memulai, atau buat folder dulu.
 								{/if}
@@ -393,7 +405,12 @@
 								ondragover={(e) => lewat(e, f.id)}
 								ondragleave={() => (sasaran = undefined)}
 								ondrop={(e) => lepas(e, f.id)}
-								class={sasaran === f.id ? 'bg-primary/10 outline-primary outline-1 -outline-offset-1' : ''}
+								class={sasaran === f.id
+									? 'bg-primary/10 outline-primary outline-1 -outline-offset-1'
+									: !hasilCari && f.id === dipilih
+										? 'bg-accent'
+										: ''}
+								aria-selected={!hasilCari && f.id === dipilih}
 							>
 								<td>
 									<div class="flex items-center gap-1" style="padding-left: {b.tingkat * 1.25}rem">
@@ -412,12 +429,10 @@
 										{/if}
 										<button
 											type="button"
-											class="inline-flex min-w-0 items-center gap-1.5 text-left font-medium {hasilCari || b.punyaIsi
-												? 'hover:underline'
-												: 'cursor-default'}"
+											class="inline-flex min-w-0 items-center gap-1.5 text-left font-medium hover:underline"
 											title={hasilCari ? 'Tampilkan di pohon' : undefined}
 											aria-expanded={!hasilCari && b.punyaIsi ? terbuka : undefined}
-											onclick={() => (hasilCari ? tampilkan(f) : b.punyaIsi && alihkan(f.id))}
+											onclick={() => (hasilCari ? tampilkan(f) : klikFolder(f, b.punyaIsi))}
 										>
 											{#if terbuka}
 												<FolderOpen class="text-muted-foreground size-3.5 shrink-0" />
@@ -462,7 +477,6 @@
 				</tbody>
 			</table>
 		</div>
-	{/if}
 </div>
 
 <Dialog.Root bind:open={bukaBaru}>

@@ -21,7 +21,14 @@
 	{#if appState.kelas}
 		{#each jalurFolder(appState.folders, appState.kelas.folder) as f (f.id)}
 			<ChevronRight class="text-muted-foreground size-3.5 shrink-0" />
-			<a href="#/folder/{f.id}" class="text-muted-foreground hover:text-foreground max-w-40 truncate" onclick={() => appState.tutup()}>{f.nama}</a>
+			<a
+				href="#/"
+				class="text-muted-foreground hover:text-foreground max-w-40 truncate"
+				onclick={() => {
+					appState.folderDipilih = f.id;
+					appState.tutup();
+				}}>{f.nama}</a
+			>
 		{/each}
 		<ChevronRight class="text-muted-foreground size-3.5 shrink-0" />
 		<span class="truncate font-medium">{appState.kelas.nama}</span>
