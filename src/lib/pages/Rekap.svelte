@@ -84,7 +84,7 @@
 					<tr>
 						<th class="num">No.</th>
 						<th>NIM</th>
-						<th>Nama</th>
+						<th class="min-w-56">Nama</th>
 						{#each r.komponen as k, i (k.id)}
 							<th class="num max-w-28 whitespace-normal!">
 								{k.nama}<span class="text-muted-foreground block font-normal">{formatNilai(r.bobot[i])}%</span>

@@ -65,7 +65,7 @@
 			<tr>
 				<th class="num">No.</th>
 				<th>NIM</th>
-				<th>Nama</th>
+				<th class="min-w-56">Nama</th>
 				{#each komponen.sub as s (s.id)}
 					<th class="p-0!">
 						<div class="flex items-center">

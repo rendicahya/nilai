@@ -17,6 +17,8 @@
 
 	const ganda = $derived(nimGanda(kelas));
 	const kunci = $derived(kelas.terkunci);
+	// Kolom nama selebar nama terpanjang (minimal 32 karakter), supaya tidak terpotong di dalam input.
+	const lebarNama = $derived(Math.max(32, ...kelas.mahasiswa.map((m) => m.nama.length)) * 1.1 + 2);
 	let bukaTempel = $state(false);
 	let teksTempel = $state('');
 	const pratinjau = $derived(parseDaftarMahasiswa(teksTempel));
@@ -100,7 +102,7 @@
 				<tr>
 					<th class="num w-12">No.</th>
 					<th class="w-40">NIM</th>
-					<th class="min-w-72">Nama</th>
+					<th style="min-width: {lebarNama}ch">Nama</th>
 					<th class="w-8"></th>
 				</tr>
 			</thead>

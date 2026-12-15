@@ -110,7 +110,7 @@
 					<tr>
 						<th class="num">No.</th>
 						<th>NIM</th>
-						<th>Nama</th>
+						<th class="min-w-56">Nama</th>
 						<th>Kode</th>
 						{#each soal as q (q)}<th class="num px-1! text-center">{q + 1}</th>{/each}
 						<th class="num">{judulNilai(komponen)}</th>
