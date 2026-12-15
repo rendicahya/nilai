@@ -8,6 +8,7 @@ Rumus nilai dan batas nilai huruf disalin dari `Code.gs` di proyek tersebut.
 ## Fitur
 
 - Daftar kelas per dosen (login Google). Data tersimpan di Firestore dan hanya bisa dibuka pemiliknya.
+- Folder dan subfolder untuk mengelompokkan kelas (mis. prodi → tahun akademik). Kelas dan folder bisa dipindah lewat menu atau diseret; pencarian mencakup semua folder. Menghapus folder tidak menghapus kelas, isinya naik satu tingkat.
 - Daftar mahasiswa: tempel dari Excel, NIM sebagai teks, NIM ganda ditandai.
 - Komponen nilai:
   - **Nilai biasa** dengan subkomponen opsional. Nilai = jumlah subkomponen / banyak subkomponen, dengan sub kosong dihitung 0.

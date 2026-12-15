@@ -3,20 +3,59 @@
 	import { Input } from '$lib/components/ui/input';
 	import { Label } from '$lib/components/ui/label';
 	import * as Dialog from '$lib/components/ui/dialog';
-	import { appState, pesanGalat } from '$lib/store.svelte';
+	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
+	import PindahFolder from '$lib/components/PindahFolder.svelte';
+	import { appState, pesanGalat, type RingkasKelas } from '$lib/store.svelte';
 	import { router } from '$lib/router.svelte';
 	import { kelasBaru } from '$lib/domain/kelas';
+	import { cekNamaFolder, folderSah, jalurFolder, keturunan, labelJalur, subfolder, bandingNama } from '$lib/domain/folder';
+	import type { Folder } from '$lib/domain/types';
 	import { konfirmasi } from '$lib/konfirmasi.svelte';
 	import { toast } from 'svelte-sonner';
 	import Plus from '@lucide/svelte/icons/plus';
-	import Trash from '@lucide/svelte/icons/trash-2';
+	import FolderPlus from '@lucide/svelte/icons/folder-plus';
+	import FolderIcon from '@lucide/svelte/icons/folder';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import Ellipsis from '@lucide/svelte/icons/ellipsis';
+	import Search from '@lucide/svelte/icons/search';
 	import Lock from '@lucide/svelte/icons/lock';
 
+	let { folderId }: { folderId: string | null } = $props();
+
+	const tgl = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+
+	// Folder yang dibuka; id tak dikenal (mis. sudah dihapus) ditangani terpisah
+	const sekarang = $derived(folderSah(appState.folders, folderId));
+	const tidakDitemukan = $derived(!!folderId && !sekarang && !appState.memuatDaftar);
+	const jalur = $derived(jalurFolder(appState.folders, sekarang));
+	const folderDiSini = $derived(subfolder(appState.folders, sekarang));
+	const kelasDiSini = $derived(appState.daftar.filter((k) => folderSah(appState.folders, k.folder) === sekarang));
+
+	let cari = $state('');
+	const hasilCari = $derived.by(() => {
+		const q = cari.trim().toLowerCase();
+		if (!q) return null;
+		return {
+			folder: appState.folders.filter((f) => f.nama.toLowerCase().includes(q)).sort((a, b) => bandingNama(a.nama, b.nama)),
+			kelas: appState.daftar.filter((k) => k.nama.toLowerCase().includes(q))
+		};
+	});
+	const barisFolder = $derived(hasilCari ? hasilCari.folder : folderDiSini);
+	const barisKelas = $derived(hasilCari ? hasilCari.kelas : kelasDiSini);
+
+	function isi(id: string) {
+		const f = appState.folders.filter((x) => x.induk === id).length;
+		const k = appState.daftar.filter((x) => x.folder === id).length;
+		const bagian = [];
+		if (f) bagian.push(`${f} folder`);
+		if (k) bagian.push(`${k} kelas`);
+		return bagian.join(', ') || 'kosong';
+	}
+
+	// --- Kelas baru ---
 	let bukaBaru = $state(false);
 	let nama = $state('');
 	let proses = $state(false);
-
-	const tgl = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
 
 	async function buat(e: Event) {
 		e.preventDefault();
@@ -25,6 +64,7 @@
 		proses = true;
 		try {
 			const k = kelasBaru(n);
+			k.folder = sekarang;
 			await appState.tulis(k);
 			bukaBaru = false;
 			nama = '';
@@ -33,6 +73,129 @@
 			toast.error(pesanGalat(err));
 		} finally {
 			proses = false;
+		}
+	}
+
+	// --- Folder baru / ganti nama ---
+	let dialogFolder = $state(false);
+	let folderEdit = $state<Folder | null>(null);
+	let namaFolder = $state('');
+	const indukDialog = $derived(folderEdit ? folderSah(appState.folders, folderEdit.induk) : sekarang);
+	const galatFolder = $derived(
+		namaFolder.trim() ? cekNamaFolder(appState.folders, namaFolder, indukDialog, folderEdit?.id) : null
+	);
+
+	function folderBaru() {
+		folderEdit = null;
+		namaFolder = '';
+		dialogFolder = true;
+	}
+
+	function gantiNama(f: Folder) {
+		folderEdit = f;
+		namaFolder = f.nama;
+		dialogFolder = true;
+	}
+
+	async function simpanFolder(e: Event) {
+		e.preventDefault();
+		if (cekNamaFolder(appState.folders, namaFolder, indukDialog, folderEdit?.id)) return;
+		proses = true;
+		try {
+			if (folderEdit) await appState.gantiNamaFolder(folderEdit.id, namaFolder);
+			else await appState.buatFolder(namaFolder, sekarang);
+			dialogFolder = false;
+		} catch (err) {
+			toast.error(pesanGalat(err));
+		} finally {
+			proses = false;
+		}
+	}
+
+	// --- Pindahkan ---
+	type Item = { jenis: 'folder'; folder: Folder } | { jenis: 'kelas'; kelas: RingkasKelas };
+	let dipindah = $state<Item | null>(null);
+	let bukaPindah = $state(false);
+
+	function pindahkan(item: Item) {
+		dipindah = item;
+		bukaPindah = true;
+	}
+
+	async function pindahKe(item: Item, tujuan: string | null) {
+		try {
+			if (item.jenis === 'folder') {
+				if (folderSah(appState.folders, item.folder.induk) === tujuan) return;
+				const galat = cekNamaFolder(appState.folders, item.folder.nama, tujuan, item.folder.id);
+				if (galat) throw new Error(galat);
+				await appState.pindahFolder(item.folder.id, tujuan);
+			} else {
+				if (folderSah(appState.folders, item.kelas.folder) === tujuan) return;
+				await appState.pindahKelas(item.kelas.id, tujuan);
+			}
+			const n = item.jenis === 'folder' ? item.folder.nama : item.kelas.nama;
+			toast.success(`"${n}" dipindahkan ke ${tujuan ? labelJalur(appState.folders, tujuan) : 'Semua kelas'}.`);
+		} catch (err) {
+			toast.error(pesanGalat(err));
+		}
+	}
+
+	// --- Seret dan lepas ---
+	let diseret = $state<Item | null>(null);
+	let sasaran = $state<string | null | undefined>(undefined);
+
+	function bolehLepas(tujuan: string | null) {
+		if (!diseret) return false;
+		if (diseret.jenis === 'kelas') return folderSah(appState.folders, diseret.kelas.folder) !== tujuan;
+		if (folderSah(appState.folders, diseret.folder.induk) === tujuan) return false;
+		return tujuan === null || !keturunan(appState.folders, diseret.folder.id).has(tujuan);
+	}
+
+	function seret(e: DragEvent, item: Item) {
+		diseret = item;
+		e.dataTransfer?.setData('text/plain', item.jenis === 'folder' ? item.folder.nama : item.kelas.nama);
+		if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+	}
+
+	function lewat(e: DragEvent, tujuan: string | null) {
+		if (!bolehLepas(tujuan)) return;
+		e.preventDefault();
+		sasaran = tujuan;
+	}
+
+	function lepas(e: DragEvent, tujuan: string | null) {
+		e.preventDefault();
+		const item = diseret;
+		selesaiSeret();
+		if (item) void pindahKe(item, tujuan);
+	}
+
+	function selesaiSeret() {
+		diseret = null;
+		sasaran = undefined;
+	}
+
+	// --- Hapus ---
+	async function hapusFolder(f: Folder) {
+		const nFolder = appState.folders.filter((x) => x.induk === f.id).length;
+		const nKelas = appState.daftar.filter((x) => x.folder === f.id).length;
+		const induk = folderSah(appState.folders, f.induk);
+		const ke = induk ? `folder "${labelJalur(appState.folders, induk)}"` : 'tingkat teratas';
+		const ok = await konfirmasi({
+			judul: 'Hapus folder',
+			pesan:
+				nFolder || nKelas
+					? `Folder "${f.nama}" dihapus. Isinya (${isi(f.id)}) dipindahkan ke ${ke}; kelas tidak ikut terhapus.`
+					: `Folder "${f.nama}" yang kosong akan dihapus.`,
+			tombol: 'Hapus folder',
+			bahaya: true
+		});
+		if (!ok) return;
+		try {
+			await appState.hapusFolder(f.id);
+			toast.success(`Folder "${f.nama}" dihapus.`);
+		} catch (err) {
+			toast.error(pesanGalat(err));
 		}
 	}
 
@@ -53,53 +216,139 @@
 	}
 </script>
 
-<div class="mx-auto max-w-4xl px-6 py-6">
-	<div class="flex items-end justify-between gap-4">
-		<div>
-			<h1 class="text-base font-semibold">Daftar kelas</h1>
-			<p class="text-muted-foreground text-xs">Satu kelas berisi daftar mahasiswa, komponen nilai, dan rekap.</p>
+{#snippet menu(item: Item)}
+	<DropdownMenu.Root>
+		<DropdownMenu.Trigger>
+			{#snippet child({ props })}
+				<Button variant="ghost" size="icon-sm" title="Lainnya" {...props}><Ellipsis /></Button>
+			{/snippet}
+		</DropdownMenu.Trigger>
+		<DropdownMenu.Content align="end">
+			{#if item.jenis === 'folder'}
+				<DropdownMenu.Item onclick={() => gantiNama(item.folder)}>Ganti nama</DropdownMenu.Item>
+			{/if}
+			<DropdownMenu.Item onclick={() => pindahkan(item)}>Pindahkan ke…</DropdownMenu.Item>
+			<DropdownMenu.Separator />
+			{#if item.jenis === 'folder'}
+				<DropdownMenu.Item variant="destructive" onclick={() => hapusFolder(item.folder)}>Hapus folder</DropdownMenu.Item>
+			{:else}
+				<DropdownMenu.Item variant="destructive" onclick={() => hapus(item.kelas.id, item.kelas.nama)}>Hapus kelas</DropdownMenu.Item>
+			{/if}
+		</DropdownMenu.Content>
+	</DropdownMenu.Root>
+{/snippet}
+
+{#snippet remah(id: string | null, label: string, aktif: boolean)}
+	<a
+		href={id ? `#/folder/${id}` : '#/'}
+		class="rounded-sm px-1 {aktif ? 'text-foreground font-semibold' : 'text-muted-foreground hover:text-foreground'} {sasaran === id
+			? 'bg-primary/15 outline-primary outline-1'
+			: ''}"
+		ondragover={(e) => lewat(e, id)}
+		ondragleave={() => (sasaran = undefined)}
+		ondrop={(e) => lepas(e, id)}>{label}</a
+	>
+{/snippet}
+
+<div class="mx-auto max-w-5xl px-6 py-6">
+	<div class="flex flex-wrap items-end justify-between gap-3">
+		<div class="min-w-0">
+			<h1 class="-mx-1 flex flex-wrap items-center gap-0.5 text-base">
+				{@render remah(null, 'Semua kelas', !sekarang)}
+				{#each jalur as f (f.id)}
+					<ChevronRight class="text-muted-foreground size-3.5 shrink-0" />
+					{@render remah(f.id, f.nama, f.id === sekarang)}
+				{/each}
+			</h1>
+			<p class="text-muted-foreground text-xs">
+				Kelompokkan kelas ke dalam folder, mis. per prodi lalu per tahun akademik. Seret baris ke folder untuk memindahkan.
+			</p>
 		</div>
-		<Button onclick={() => (bukaBaru = true)}><Plus /> Kelas baru</Button>
+		<div class="flex items-center gap-2">
+			<div class="relative">
+				<Search class="text-muted-foreground pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2" />
+				<Input class="w-52 pl-7" placeholder="Cari di semua folder" bind:value={cari} />
+			</div>
+			<Button variant="outline" onclick={folderBaru} disabled={tidakDitemukan}><FolderPlus /> Folder baru</Button>
+			<Button onclick={() => (bukaBaru = true)} disabled={tidakDitemukan}><Plus /> Kelas baru</Button>
+		</div>
 	</div>
 
-	<div class="mt-4 overflow-x-auto border bg-card">
-		<table class="grid-table">
-			<thead>
-				<tr>
-					<th class="w-full">Nama kelas</th>
-					<th class="num">Mahasiswa</th>
-					<th class="num">Komponen</th>
-					<th>Terakhir diubah</th>
-					<th></th>
-				</tr>
-			</thead>
-			<tbody>
-				{#if appState.memuatDaftar && appState.daftar.length === 0}
-					<tr><td colspan="5" class="text-muted-foreground py-6 text-center">Memuat…</td></tr>
-				{:else if appState.daftar.length === 0}
+	{#if tidakDitemukan}
+		<p class="text-muted-foreground mt-6">Folder tidak ditemukan. <a href="#/" class="text-primary hover:underline">Kembali ke semua kelas</a>.</p>
+	{:else}
+		<div class="mt-4 overflow-x-auto border bg-card">
+			<table class="grid-table">
+				<thead>
 					<tr>
-						<td colspan="5" class="text-muted-foreground py-8 text-center">
-							Belum ada kelas. Klik <span class="text-foreground font-medium">Kelas baru</span> untuk memulai.
-						</td>
+						<th class="w-full">Nama</th>
+						<th class="num">Mahasiswa</th>
+						<th class="num">Komponen</th>
+						<th>Terakhir diubah</th>
+						<th></th>
 					</tr>
-				{/if}
-				{#each appState.daftar as k (k.id)}
-					<tr>
-						<td>
-							<a class="text-primary font-medium hover:underline" href="#/kelas/{k.id}/mahasiswa">{k.nama}</a>
-							{#if k.terkunci}<Lock class="text-muted-foreground ml-1 inline size-3" />{/if}
-						</td>
-						<td class="num">{k.jumlahMahasiswa}</td>
-						<td class="num">{k.jumlahKomponen}</td>
-						<td class="text-muted-foreground">{k.diubah ? tgl.format(k.diubah) : ''}</td>
-						<td class="w-8 p-0!">
-							<Button variant="ghost" size="icon-sm" title="Hapus kelas" onclick={() => hapus(k.id, k.nama)}><Trash /></Button>
-						</td>
-					</tr>
-				{/each}
-			</tbody>
-		</table>
-	</div>
+				</thead>
+				<tbody>
+					{#if appState.memuatDaftar && appState.daftar.length === 0 && appState.folders.length === 0}
+						<tr><td colspan="5" class="text-muted-foreground py-6 text-center">Memuat…</td></tr>
+					{:else if barisFolder.length === 0 && barisKelas.length === 0}
+						<tr>
+							<td colspan="5" class="text-muted-foreground py-8 text-center">
+								{#if hasilCari}
+									Tidak ada folder atau kelas yang cocok dengan "{cari.trim()}".
+								{:else if sekarang}
+									Folder ini masih kosong.
+								{:else}
+									Belum ada kelas. Klik <span class="text-foreground font-medium">Kelas baru</span> untuk memulai, atau buat folder dulu.
+								{/if}
+							</td>
+						</tr>
+					{/if}
+					{#each barisFolder as f (f.id)}
+						<tr
+							draggable="true"
+							ondragstart={(e) => seret(e, { jenis: 'folder', folder: f })}
+							ondragend={selesaiSeret}
+							ondragover={(e) => lewat(e, f.id)}
+							ondragleave={() => (sasaran = undefined)}
+							ondrop={(e) => lepas(e, f.id)}
+							class={sasaran === f.id ? 'bg-primary/10 outline-primary outline-1 -outline-offset-1' : ''}
+						>
+							<td>
+								<a class="inline-flex items-center gap-1.5 font-medium hover:underline" href="#/folder/{f.id}">
+									<FolderIcon class="text-muted-foreground size-3.5 shrink-0" />
+									{f.nama}
+								</a>
+								<span class="text-muted-foreground ml-2 text-xs">
+									{#if hasilCari && f.induk}{labelJalur(appState.folders, f.induk)} ·{/if}
+									{isi(f.id)}
+								</span>
+							</td>
+							<td class="num"></td>
+							<td class="num"></td>
+							<td></td>
+							<td class="w-8 p-0!">{@render menu({ jenis: 'folder', folder: f })}</td>
+						</tr>
+					{/each}
+					{#each barisKelas as k (k.id)}
+						<tr draggable="true" ondragstart={(e) => seret(e, { jenis: 'kelas', kelas: k })} ondragend={selesaiSeret}>
+							<td>
+								<a class="text-primary font-medium hover:underline" href="#/kelas/{k.id}/mahasiswa">{k.nama}</a>
+								{#if k.terkunci}<Lock class="text-muted-foreground ml-1 inline size-3" />{/if}
+								{#if hasilCari && folderSah(appState.folders, k.folder)}
+									<span class="text-muted-foreground ml-2 text-xs">{labelJalur(appState.folders, k.folder)}</span>
+								{/if}
+							</td>
+							<td class="num">{k.jumlahMahasiswa}</td>
+							<td class="num">{k.jumlahKomponen}</td>
+							<td class="text-muted-foreground whitespace-nowrap">{k.diubah ? tgl.format(k.diubah) : ''}</td>
+							<td class="w-8 p-0!">{@render menu({ jenis: 'kelas', kelas: k })}</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
+	{/if}
 </div>
 
 <Dialog.Root bind:open={bukaBaru}>
@@ -107,7 +356,10 @@
 		<form onsubmit={buat} class="grid gap-4">
 			<Dialog.Header>
 				<Dialog.Title>Kelas baru</Dialog.Title>
-				<Dialog.Description>Mis. "Pemrograman Web A — Ganjil 2026/2027".</Dialog.Description>
+				<Dialog.Description>
+					Mis. "Pemrograman Web A — Ganjil 2026/2027".
+					{#if sekarang}Disimpan di folder <span class="text-foreground">{labelJalur(appState.folders, sekarang)}</span>.{/if}
+				</Dialog.Description>
 			</Dialog.Header>
 			<div class="grid gap-1.5">
 				<Label for="nama-kelas">Nama kelas</Label>
@@ -120,3 +372,42 @@
 		</form>
 	</Dialog.Content>
 </Dialog.Root>
+
+<Dialog.Root bind:open={dialogFolder}>
+	<Dialog.Content>
+		<form onsubmit={simpanFolder} class="grid gap-4">
+			<Dialog.Header>
+				<Dialog.Title>{folderEdit ? 'Ganti nama folder' : 'Folder baru'}</Dialog.Title>
+				<Dialog.Description>
+					Mis. "Teknik Informatika" atau "2026/2027 Ganjil".
+					{#if !folderEdit}
+						Dibuat di <span class="text-foreground">{sekarang ? labelJalur(appState.folders, sekarang) : 'tingkat teratas'}</span>.
+					{/if}
+				</Dialog.Description>
+			</Dialog.Header>
+			<div class="grid gap-1.5">
+				<Label for="nama-folder">Nama folder</Label>
+				<Input id="nama-folder" bind:value={namaFolder} maxlength={200} autofocus aria-invalid={!!galatFolder} />
+				{#if galatFolder}<p class="text-destructive text-xs">{galatFolder}</p>{/if}
+			</div>
+			<Dialog.Footer>
+				<Button type="button" variant="outline" onclick={() => (dialogFolder = false)}>Batal</Button>
+				<Button type="submit" disabled={proses || !namaFolder.trim() || !!galatFolder}>
+					{folderEdit ? 'Simpan' : 'Buat folder'}
+				</Button>
+			</Dialog.Footer>
+		</form>
+	</Dialog.Content>
+</Dialog.Root>
+
+{#if dipindah}
+	{@const item = dipindah}
+	<PindahFolder
+		bind:open={bukaPindah}
+		nama={item.jenis === 'folder' ? item.folder.nama : item.kelas.nama}
+		folders={appState.folders}
+		asal={folderSah(appState.folders, item.jenis === 'folder' ? item.folder.induk : item.kelas.folder)}
+		larang={item.jenis === 'folder' ? keturunan(appState.folders, item.folder.id) : new Set()}
+		onpilih={(tujuan) => pindahKe(item, tujuan)}
+	/>
+{/if}

@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Data setiap dosen tersimpan di users/{uid}/kelas/{kelasId} dan hanya bisa dibaca
+// Data setiap dosen tersimpan di users/{uid}/kelas/{kelasId} dan users/{uid}/folder/{folderId}, hanya bisa dibaca
 // atau diubah oleh dosen itu sendiri (login Google). Selain itu semua ditolak.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -15,7 +15,22 @@ service cloud.firestore {
         && request.resource.data.mahasiswa is list
         && request.resource.data.komponen is list
         && request.resource.data.rekap is map
-        && request.resource.data.terkunci is bool;
+        && request.resource.data.terkunci is bool
+        && (!('folder' in request.resource.data)
+          || request.resource.data.folder == null
+          || request.resource.data.folder is string);
+    }
+
+    // Folder (bisa bersarang lewat field induk) untuk mengelompokkan kelas.
+    match /users/{uid}/folder/{folderId} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.id == folderId
+        && request.resource.data.nama is string
+        && request.resource.data.nama.size() > 0
+        && request.resource.data.nama.size() <= 200
+        && (request.resource.data.induk == null || request.resource.data.induk is string);
     }
 
     match /{document=**} {

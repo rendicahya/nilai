@@ -2,6 +2,7 @@
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
 	import { appState } from '$lib/store.svelte';
 	import { router } from '$lib/router.svelte';
+	import { jalurFolder } from '$lib/domain/folder';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Lock from '@lucide/svelte/icons/lock';
 
@@ -18,7 +19,11 @@
 <header class="bg-sidebar flex h-10 shrink-0 items-center gap-2 border-b px-3">
 	<a href="#/" class="font-semibold tracking-tight" onclick={() => appState.tutup()}>Nilai</a>
 	{#if appState.kelas}
-		<ChevronRight class="text-muted-foreground size-3.5" />
+		{#each jalurFolder(appState.folders, appState.kelas.folder) as f (f.id)}
+			<ChevronRight class="text-muted-foreground size-3.5 shrink-0" />
+			<a href="#/folder/{f.id}" class="text-muted-foreground hover:text-foreground max-w-40 truncate" onclick={() => appState.tutup()}>{f.nama}</a>
+		{/each}
+		<ChevronRight class="text-muted-foreground size-3.5 shrink-0" />
 		<span class="truncate font-medium">{appState.kelas.nama}</span>
 		{#if appState.kelas.terkunci}
 			<span class="text-muted-foreground inline-flex items-center gap-1 text-xs"><Lock class="size-3" /> Terkunci</span>

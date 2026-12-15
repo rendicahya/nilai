@@ -1,8 +1,10 @@
 // State aplikasi: login, daftar kelas, kelas yang sedang dibuka, dan penyimpanan ke Firestore.
 import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
-import { collection, deleteDoc, doc, getDoc, getDocs, setDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
 import { auth, db } from './firebase';
-import type { Kelas } from './domain/types';
+import type { Folder, Kelas } from './domain/types';
+import { folderSah, keturunan } from './domain/folder';
+import { idBaru } from './domain/kelas';
 import { pengaturanRekapAwal } from './domain/nilai';
 
 export interface RingkasKelas {
@@ -12,6 +14,7 @@ export interface RingkasKelas {
 	jumlahKomponen: number;
 	diubah: number;
 	terkunci: boolean;
+	folder: string | null;
 }
 
 type StatusSimpan = 'tersimpan' | 'menyimpan' | 'belum' | 'gagal';
@@ -20,6 +23,7 @@ class Aplikasi {
 	user = $state<User | null>(null);
 	authSiap = $state(false);
 	daftar = $state<RingkasKelas[]>([]);
+	folders = $state<Folder[]>([]);
 	memuatDaftar = $state(false);
 	kelas = $state<Kelas | null>(null);
 	memuatKelas = $state(false);
@@ -38,7 +42,10 @@ class Aplikasi {
 			this.authSiap = true;
 			this.kelas = null;
 			if (u) void this.muatDaftar();
-			else this.daftar = [];
+			else {
+					this.daftar = [];
+					this.folders = [];
+				}
 		});
 		window.addEventListener('beforeunload', (e) => {
 			if (this.statusSimpan === 'belum' || this.statusSimpan === 'menyimpan') {
@@ -65,10 +72,23 @@ class Aplikasi {
 		return collection(db, 'users', this.user.uid, 'kelas');
 	}
 
+	private koleksiFolder() {
+		if (!db || !this.user) throw new Error('Belum masuk.');
+		return collection(db, 'users', this.user.uid, 'folder');
+	}
+
 	async muatDaftar() {
 		this.memuatDaftar = true;
 		try {
-			const snap = await getDocs(this.koleksi());
+			const [snap, snapFolder] = await Promise.all([
+				getDocs(this.koleksi()),
+				// Gagal memuat folder tidak boleh membuat daftar kelas ikut gagal
+				getDocs(this.koleksiFolder()).catch((e) => {
+					this.galat = pesanGalat(e);
+					return null;
+				})
+			]);
+			if (snapFolder) this.folders = snapFolder.docs.map((d) => ({ ...(d.data() as Folder), id: d.id }));
 			this.daftar = snap.docs
 				.map((d) => {
 					const k = d.data() as Kelas;
@@ -78,7 +98,8 @@ class Aplikasi {
 						jumlahMahasiswa: k.mahasiswa?.length ?? 0,
 						jumlahKomponen: k.komponen?.length ?? 0,
 						diubah: k.diubah ?? 0,
-						terkunci: !!k.terkunci
+						terkunci: !!k.terkunci,
+						folder: k.folder ?? null
 					};
 				})
 				.sort((a, b) => b.diubah - a.diubah);
@@ -87,6 +108,50 @@ class Aplikasi {
 		} finally {
 			this.memuatDaftar = false;
 		}
+	}
+
+	async buatFolder(nama: string, induk: string | null): Promise<Folder> {
+		const f: Folder = { id: idBaru(), nama: nama.trim(), induk, dibuat: Date.now() };
+		await setDoc(doc(this.koleksiFolder(), f.id), f);
+		this.folders.push(f);
+		return f;
+	}
+
+	async gantiNamaFolder(id: string, nama: string) {
+		await updateDoc(doc(this.koleksiFolder(), id), { nama: nama.trim() });
+		const f = this.folders.find((x) => x.id === id);
+		if (f) f.nama = nama.trim();
+	}
+
+	async pindahFolder(id: string, induk: string | null) {
+		if (induk && keturunan(this.folders, id).has(induk)) throw new Error('Folder tidak bisa dipindah ke dalam dirinya sendiri.');
+		await updateDoc(doc(this.koleksiFolder(), id), { induk });
+		const f = this.folders.find((x) => x.id === id);
+		if (f) f.induk = induk;
+	}
+
+	async pindahKelas(id: string, folder: string | null) {
+		await updateDoc(doc(this.koleksi(), id), { folder });
+		const r = this.daftar.find((x) => x.id === id);
+		if (r) r.folder = folder;
+		if (this.kelas?.id === id) this.kelas.folder = folder;
+	}
+
+	/** Menghapus folder; isinya (subfolder dan kelas) naik ke folder induknya, tidak ikut terhapus. */
+	async hapusFolder(id: string) {
+		if (!db) return;
+		const f = this.folders.find((x) => x.id === id);
+		const induk = folderSah(this.folders, f?.induk);
+		const anakFolder = this.folders.filter((x) => x.induk === id);
+		const anakKelas = this.daftar.filter((x) => x.folder === id);
+		const batch = writeBatch(db);
+		for (const x of anakFolder) batch.update(doc(this.koleksiFolder(), x.id), { induk });
+		for (const x of anakKelas) batch.update(doc(this.koleksi(), x.id), { folder: induk });
+		batch.delete(doc(this.koleksiFolder(), id));
+		await batch.commit();
+		for (const x of anakFolder) x.induk = induk;
+		for (const x of anakKelas) x.folder = induk;
+		this.folders = this.folders.filter((x) => x.id !== id);
 	}
 
 	async buka(id: string) {

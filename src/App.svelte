@@ -20,6 +20,7 @@
 	});
 
 	const kelasId = $derived(router.bagian[0] === 'kelas' ? router.bagian[1] : null);
+	const folderId = $derived(router.bagian[0] === 'folder' ? (router.bagian[1] ?? null) : null);
 </script>
 
 <Toaster position="bottom-right" />
@@ -46,7 +47,7 @@
 					<KelasView id={kelasId} />
 				{/key}
 			{:else}
-				<Beranda />
+				<Beranda {folderId} />
 			{/if}
 		</div>
 	</div>

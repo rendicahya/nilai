@@ -84,4 +84,15 @@ export interface Kelas {
 	komponen: Komponen[];
 	rekap: PengaturanRekap;
 	terkunci: boolean;
+	/** Folder tempat kelas disimpan; null/kosong berarti di tingkat teratas. */
+	folder?: string | null;
+}
+
+/** Folder untuk mengelompokkan kelas (prodi, tahun akademik, dll). Bisa bersarang. */
+export interface Folder {
+	id: string;
+	nama: string;
+	/** Folder induk; null berarti di tingkat teratas. */
+	induk: string | null;
+	dibuat: number;
 }
