@@ -4,6 +4,8 @@
 	import { Label } from '$lib/components/ui/label';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
+	import * as ContextMenu from '$lib/components/ui/context-menu';
+	import type { Snippet } from 'svelte';
 	import PindahFolder from '$lib/components/PindahFolder.svelte';
 	import { appState, pesanGalat, type RingkasKelas } from '$lib/store.svelte';
 	import { router } from '$lib/router.svelte';
@@ -319,6 +321,58 @@
 		}
 	}
 
+	// --- Menu baris ("…" dan klik kanan) ---
+	type Aksi = { label: string; jalankan: () => void; bahaya?: boolean } | '-';
+
+	function aksi(item: Item, konteks: boolean): Aksi[] {
+		const daftar: Aksi[] = [];
+		if (item.jenis === 'folder') {
+			const f = item.folder;
+			if (konteks) {
+				if (hasilCari) daftar.push({ label: 'Tampilkan di pohon', jalankan: () => tampilkan(f) });
+				else if (punyaIsi(f.id)) {
+					daftar.push({
+						label: tertutup.has(f.id) ? 'Buka folder' : 'Tutup folder',
+						jalankan: () => {
+							appState.folderDipilih = f.id;
+							alihkan(f.id);
+						}
+					});
+				}
+				if (daftar.length) daftar.push('-');
+			}
+			daftar.push(
+				{ label: 'Kelas baru di sini', jalankan: () => bukaKelasBaru(f.id) },
+				{ label: 'Subfolder baru', jalankan: () => folderBaru(f.id) },
+				'-',
+				{ label: 'Ganti nama', jalankan: () => gantiNama(f) }
+			);
+		} else {
+			const k = item.kelas;
+			if (konteks) {
+				daftar.push(
+					{ label: 'Buka', jalankan: () => router.pergi(`/kelas/${k.id}/mahasiswa`) },
+					{ label: 'Buka di tab baru', jalankan: () => window.open(`#/kelas/${k.id}/mahasiswa`, '_blank') },
+					'-'
+				);
+			}
+			daftar.push({ label: 'Kelas paralel baru', jalankan: () => bukaParalel(k) }, '-');
+		}
+		daftar.push({ label: 'Pindahkan ke…', jalankan: () => pindahkan(item) }, '-');
+		if (item.jenis === 'folder') {
+			const f = item.folder;
+			daftar.push({ label: 'Hapus folder', bahaya: true, jalankan: () => hapusFolder(f) });
+		} else {
+			const k = item.kelas;
+			daftar.push({ label: 'Hapus kelas', bahaya: true, jalankan: () => hapus(k.id, namaKelas(k)) });
+		}
+		return daftar;
+	}
+
+	function punyaIsi(id: string) {
+		return appState.folders.some((x) => x.induk === id) || appState.daftar.some((x) => x.folder === id);
+	}
+
 	async function hapus(id: string, n: string) {
 		const ok = await konfirmasi({
 			judul: 'Hapus kelas',
@@ -344,24 +398,39 @@
 			{/snippet}
 		</DropdownMenu.Trigger>
 		<DropdownMenu.Content align="end">
-			{#if item.jenis === 'folder'}
-				<DropdownMenu.Item onclick={() => bukaKelasBaru(item.folder.id)}>Kelas baru di sini</DropdownMenu.Item>
-				<DropdownMenu.Item onclick={() => folderBaru(item.folder.id)}>Subfolder baru</DropdownMenu.Item>
-				<DropdownMenu.Separator />
-				<DropdownMenu.Item onclick={() => gantiNama(item.folder)}>Ganti nama</DropdownMenu.Item>
-			{:else}
-				<DropdownMenu.Item onclick={() => bukaParalel(item.kelas)}>Kelas paralel baru</DropdownMenu.Item>
-				<DropdownMenu.Separator />
-			{/if}
-			<DropdownMenu.Item onclick={() => pindahkan(item)}>Pindahkan ke…</DropdownMenu.Item>
-			<DropdownMenu.Separator />
-			{#if item.jenis === 'folder'}
-				<DropdownMenu.Item variant="destructive" onclick={() => hapusFolder(item.folder)}>Hapus folder</DropdownMenu.Item>
-			{:else}
-				<DropdownMenu.Item variant="destructive" onclick={() => hapus(item.kelas.id, namaKelas(item.kelas))}>Hapus kelas</DropdownMenu.Item>
-			{/if}
+			{#each aksi(item, false) as a, i (i)}
+				{#if a === '-'}
+					<DropdownMenu.Separator />
+				{:else}
+					<DropdownMenu.Item variant={a.bahaya ? 'destructive' : 'default'} onclick={a.jalankan}>{a.label}</DropdownMenu.Item>
+				{/if}
+			{/each}
 		</DropdownMenu.Content>
 	</DropdownMenu.Root>
+{/snippet}
+
+<!-- Menu klik kanan pada baris: isi sama dengan menu "…", ditambah buka/tutup folder dan buka kelas -->
+{#snippet menuKonteks(item: Item, baris: Snippet<[Record<string, unknown>]>)}
+	<ContextMenu.Root>
+		<ContextMenu.Trigger>
+			{#snippet child({ props })}
+				{@render baris(props)}
+			{/snippet}
+		</ContextMenu.Trigger>
+		<ContextMenu.Content class="min-w-44">
+			<ContextMenu.Label class="text-muted-foreground max-w-64 truncate">
+				{item.jenis === 'folder' ? item.folder.nama : namaKelas(item.kelas)}
+			</ContextMenu.Label>
+			<ContextMenu.Separator />
+			{#each aksi(item, true) as a, i (i)}
+				{#if a === '-'}
+					<ContextMenu.Separator />
+				{:else}
+					<ContextMenu.Item variant={a.bahaya ? 'destructive' : 'default'} onclick={a.jalankan}>{a.label}</ContextMenu.Item>
+				{/if}
+			{/each}
+		</ContextMenu.Content>
+	</ContextMenu.Root>
 {/snippet}
 
 {#snippet remah(id: string | null, label: string, aktif: boolean)}
@@ -441,7 +510,9 @@
 						{#if b.jenis === 'folder'}
 							{@const f = b.folder}
 							{@const terbuka = !hasilCari && b.punyaIsi && !tertutup.has(f.id)}
+							{#snippet barisFolder(props: Record<string, unknown>)}
 							<tr
+								{...props}
 								draggable="true"
 								ondragstart={(e) => seret(e, { jenis: 'folder', folder: f })}
 								ondragend={selesaiSeret}
@@ -497,9 +568,12 @@
 								<td></td>
 								<td class="w-8 p-0!">{@render menu({ jenis: 'folder', folder: f })}</td>
 							</tr>
+							{/snippet}
+							{@render menuKonteks({ jenis: 'folder', folder: f }, barisFolder)}
 						{:else}
 							{@const k = b.kelas}
-							<tr draggable="true" ondragstart={(e) => seret(e, { jenis: 'kelas', kelas: k })} ondragend={selesaiSeret}>
+							{#snippet barisKelas(props: Record<string, unknown>)}
+							<tr {...props} draggable="true" ondragstart={(e) => seret(e, { jenis: 'kelas', kelas: k })} ondragend={selesaiSeret}>
 								<td>
 									<div class="flex items-center gap-1" style="padding-left: {b.tingkat * 1.25}rem">
 										{#if !hasilCari && adaSubfolder}<span class="size-5 shrink-0"></span>{/if}
@@ -515,6 +589,8 @@
 								<td class="text-muted-foreground whitespace-nowrap">{k.diubah ? tgl.format(k.diubah) : ''}</td>
 								<td class="w-8 p-0!">{@render menu({ jenis: 'kelas', kelas: k })}</td>
 							</tr>
+							{/snippet}
+							{@render menuKonteks({ jenis: 'kelas', kelas: k }, barisKelas)}
 						{/if}
 					{/each}
 				</tbody>
