@@ -458,7 +458,7 @@
 				{/each}
 			</h1>
 			<p class="text-muted-foreground text-xs">
-				Klik folder untuk menyorot dan membuka/menutupnya; kelas dan folder baru dibuat di folder yang disorot. Seret baris ke folder untuk memindahkan.
+				Kelas dan folder baru dibuat di folder yang disorot. Seret baris ke folder untuk memindahkan.
 			</p>
 		</div>
 		<div class="flex items-center gap-2">

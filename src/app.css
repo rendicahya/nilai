@@ -88,9 +88,6 @@
 	* {
 		@apply border-border outline-ring/50;
 	}
-	html {
-		font-size: 14px;
-	}
 	body {
 		@apply bg-background text-foreground font-sans antialiased;
 		font-feature-settings: "tnum" 1;
