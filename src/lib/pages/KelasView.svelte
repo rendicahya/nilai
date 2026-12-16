@@ -2,6 +2,7 @@
 	import { untrack } from 'svelte';
 	import { appState } from '$lib/store.svelte';
 	import { router } from '$lib/router.svelte';
+	import { namaKelas } from '$lib/domain/kelas';
 	import { Button } from '$lib/components/ui/button';
 	import PohonKelas from '$lib/components/PohonKelas.svelte';
 	import TambahKomponen from '$lib/components/TambahKomponen.svelte';
@@ -38,11 +39,11 @@
 	const kelas = $derived(appState.kelas?.id === id ? appState.kelas : null);
 	let bukaTambah = $state(false);
 
-	// Lebar sidebar bisa digeser lewat pemisahnya; disimpan di peramban
-	const LEBAR_MIN = 200;
-	const LEBAR_MAKS = 600;
-	const LEBAR_AWAL = 288;
-	const KUNCI_LEBAR = 'nilai.lebarSidebar';
+	// Lebar kolom pohon kelas bisa digeser lewat pemisahnya; disimpan di peramban
+	const LEBAR_MIN = 160;
+	const LEBAR_MAKS = 520;
+	const LEBAR_AWAL = 240;
+	const KUNCI_LEBAR = 'nilai.lebarPohon';
 
 	function bacaLebar() {
 		const n = Number(localStorage.getItem(KUNCI_LEBAR));
@@ -119,51 +120,10 @@
 		<nav
 			class="bg-sidebar shrink-0 overflow-y-auto px-2 py-3 text-[13px] print:hidden"
 			style:width="{lebar}px"
-			aria-label="Kelas"
+			aria-label="Daftar kelas"
 		>
-			<PohonKelas aktif={id}>
-			{#snippet menu()}
-			{@render tautan('mahasiswa', 'Mahasiswa', hal === 'mahasiswa', Users, String(kelas.mahasiswa.length))}
-
-			<div class="text-muted-foreground mt-3 mb-0.5 flex items-center justify-between pr-1 pl-2 text-[11px] font-semibold tracking-wider uppercase">
-				Komponen nilai
-				{#if !kelas.terkunci}
-					<Button variant="ghost" size="icon-xs" title="Tambah komponen" onclick={() => (bukaTambah = true)}><Plus /></Button>
-				{/if}
-			</div>
-			{#each kelas.komponen as k (k.id)}
-				{@render tautan(
-					`komponen/${k.id}`,
-					k.nama,
-					komponenId === k.id,
-					ikonJenis[k.jenis],
-					[jenisLabel[k.jenis], k.remedial ? 'Rem.' : ''].filter(Boolean).join(' · ')
-				)}
-			{:else}
-				{#if kelas.terkunci}
-					<p class="text-muted-foreground px-2 py-1 text-xs">Belum ada komponen.</p>
-				{:else}
-					<button
-						type="button"
-						class="text-muted-foreground hover:text-foreground hover:border-ring flex h-7 w-full items-center gap-2 rounded-md border border-dashed px-2 text-left"
-						onclick={() => (bukaTambah = true)}
-					>
-						<Plus class="size-4" /> Tambah komponen
-					</button>
-				{/if}
-			{/each}
-
-			{@render judulKelompok('Rekap')}
-			{@render tautan('bobot', 'Bobot & batas nilai', hal === 'bobot', Scale)}
-			{@render tautan('rekap', 'Rekap nilai', hal === 'rekap', Table)}
-			{@render tautan('distribusi', 'Distribusi', hal === 'distribusi', ChartColumn)}
-
-			{@render judulKelompok('Alat')}
-			{@render tautan('impor', 'Impor nilai', hal === 'impor', Upload)}
-			{@render tautan('periksa', 'Periksa data', hal === 'periksa', ShieldCheck)}
-			{@render tautan('pengaturan', 'Pengaturan kelas', hal === 'pengaturan', Settings)}
-			{/snippet}
-			</PohonKelas>
+			<div class="text-muted-foreground mb-1 px-2 text-[11px] font-semibold tracking-wider uppercase">Kelas</div>
+			<PohonKelas aktif={id} />
 		</nav>
 
 		<!-- Pemisah: seret untuk mengubah lebar, klik ganda untuk lebar semula, atau panah kiri/kanan saat terfokus.
@@ -172,12 +132,12 @@
 		<div
 			role="separator"
 			aria-orientation="vertical"
-			aria-label="Ubah lebar sidebar"
+			aria-label="Ubah lebar daftar kelas"
 			aria-valuenow={lebar}
 			aria-valuemin={LEBAR_MIN}
 			aria-valuemax={LEBAR_MAKS}
 			tabindex="0"
-			title="Seret untuk mengubah lebar sidebar"
+			title="Seret untuk mengubah lebar daftar kelas"
 			class="group relative w-px shrink-0 cursor-col-resize bg-border outline-none print:hidden"
 			onpointerdown={mulaiGeser}
 			onpointermove={saatGeser}
@@ -192,6 +152,51 @@
 					: ''}"
 			></div>
 		</div>
+
+		<nav class="bg-sidebar w-56 shrink-0 overflow-y-auto border-r px-2 py-3 text-[13px] print:hidden" aria-label="Menu kelas">
+			<div class="text-foreground mb-2 flex items-start gap-2 px-2 font-semibold" title={namaKelas(kelas)}>
+				<span class="min-w-0 flex-1 leading-snug break-words">{namaKelas(kelas)}</span>
+			</div>
+		{@render tautan('mahasiswa', 'Mahasiswa', hal === 'mahasiswa', Users, String(kelas.mahasiswa.length))}
+
+		<div class="text-muted-foreground mt-3 mb-0.5 flex items-center justify-between pr-1 pl-2 text-[11px] font-semibold tracking-wider uppercase">
+			Komponen nilai
+			{#if !kelas.terkunci}
+				<Button variant="ghost" size="icon-xs" title="Tambah komponen" onclick={() => (bukaTambah = true)}><Plus /></Button>
+			{/if}
+		</div>
+		{#each kelas.komponen as k (k.id)}
+			{@render tautan(
+				`komponen/${k.id}`,
+				k.nama,
+				komponenId === k.id,
+				ikonJenis[k.jenis],
+				[jenisLabel[k.jenis], k.remedial ? 'Rem.' : ''].filter(Boolean).join(' · ')
+			)}
+		{:else}
+			{#if kelas.terkunci}
+				<p class="text-muted-foreground px-2 py-1 text-xs">Belum ada komponen.</p>
+			{:else}
+				<button
+					type="button"
+					class="text-muted-foreground hover:text-foreground hover:border-ring flex h-7 w-full items-center gap-2 rounded-md border border-dashed px-2 text-left"
+					onclick={() => (bukaTambah = true)}
+				>
+					<Plus class="size-4" /> Tambah komponen
+				</button>
+			{/if}
+		{/each}
+
+		{@render judulKelompok('Rekap')}
+		{@render tautan('bobot', 'Bobot & batas nilai', hal === 'bobot', Scale)}
+		{@render tautan('rekap', 'Rekap nilai', hal === 'rekap', Table)}
+		{@render tautan('distribusi', 'Distribusi', hal === 'distribusi', ChartColumn)}
+
+		{@render judulKelompok('Alat')}
+		{@render tautan('impor', 'Impor nilai', hal === 'impor', Upload)}
+		{@render tautan('periksa', 'Periksa data', hal === 'periksa', ShieldCheck)}
+		{@render tautan('pengaturan', 'Pengaturan kelas', hal === 'pengaturan', Settings)}
+		</nav>
 
 		<main class="bg-background min-w-0 flex-1 overflow-auto">
 			{#if hal === 'mahasiswa'}
