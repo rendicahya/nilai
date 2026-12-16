@@ -3,6 +3,7 @@
 	import { appState } from '$lib/store.svelte';
 	import { router } from '$lib/router.svelte';
 	import { Button } from '$lib/components/ui/button';
+	import PohonKelas from '$lib/components/PohonKelas.svelte';
 	import TambahKomponen from '$lib/components/TambahKomponen.svelte';
 	import Mahasiswa from './Mahasiswa.svelte';
 	import KomponenView from './KomponenView.svelte';
@@ -45,7 +46,7 @@
 	<a
 		href="#/kelas/{id}/{path}"
 		aria-current={aktif ? 'page' : undefined}
-		class="group flex h-8 items-center gap-2.5 rounded-md px-2.5 {aktif
+		class="group flex h-7 items-center gap-2 rounded-md px-2 {aktif
 			? 'bg-accent text-accent-foreground font-medium'
 			: 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'}"
 	>
@@ -56,7 +57,7 @@
 {/snippet}
 
 {#snippet judulKelompok(label: string)}
-	<div class="text-muted-foreground mt-5 mb-1 px-2.5 text-[11px] font-semibold tracking-wider uppercase">{label}</div>
+	<div class="text-muted-foreground mt-3 mb-0.5 px-2 text-[11px] font-semibold tracking-wider uppercase">{label}</div>
 {/snippet}
 
 {#if !kelas}
@@ -65,10 +66,12 @@
 	</div>
 {:else}
 	<div class="flex h-full">
-		<nav class="bg-sidebar w-60 shrink-0 overflow-y-auto border-r px-3 py-3 text-[13px] print:hidden">
+		<nav class="bg-sidebar w-72 shrink-0 overflow-y-auto border-r px-2 py-3 text-[13px] print:hidden" aria-label="Kelas">
+			<PohonKelas aktif={id}>
+			{#snippet menu()}
 			{@render tautan('mahasiswa', 'Mahasiswa', hal === 'mahasiswa', Users, String(kelas.mahasiswa.length))}
 
-			<div class="text-muted-foreground mt-5 mb-1 flex items-center justify-between pr-1 pl-2.5 text-[11px] font-semibold tracking-wider uppercase">
+			<div class="text-muted-foreground mt-3 mb-0.5 flex items-center justify-between pr-1 pl-2 text-[11px] font-semibold tracking-wider uppercase">
 				Komponen nilai
 				{#if !kelas.terkunci}
 					<Button variant="ghost" size="icon-xs" title="Tambah komponen" onclick={() => (bukaTambah = true)}><Plus /></Button>
@@ -84,11 +87,11 @@
 				)}
 			{:else}
 				{#if kelas.terkunci}
-					<p class="text-muted-foreground px-2.5 py-1 text-xs">Belum ada komponen.</p>
+					<p class="text-muted-foreground px-2 py-1 text-xs">Belum ada komponen.</p>
 				{:else}
 					<button
 						type="button"
-						class="text-muted-foreground hover:text-foreground hover:border-ring flex h-8 w-full items-center gap-2 rounded-md border border-dashed px-2.5 text-left"
+						class="text-muted-foreground hover:text-foreground hover:border-ring flex h-7 w-full items-center gap-2 rounded-md border border-dashed px-2 text-left"
 						onclick={() => (bukaTambah = true)}
 					>
 						<Plus class="size-4" /> Tambah komponen
@@ -105,6 +108,8 @@
 			{@render tautan('impor', 'Impor nilai', hal === 'impor', Upload)}
 			{@render tautan('periksa', 'Periksa data', hal === 'periksa', ShieldCheck)}
 			{@render tautan('pengaturan', 'Pengaturan kelas', hal === 'pengaturan', Settings)}
+			{/snippet}
+			</PohonKelas>
 		</nav>
 
 		<main class="bg-background min-w-0 flex-1 overflow-auto">

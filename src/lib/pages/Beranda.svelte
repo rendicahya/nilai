@@ -23,7 +23,7 @@
 		bandingNama,
 		type BarisPohon
 	} from '$lib/domain/folder';
-	import { SvelteSet } from 'svelte/reactivity';
+	import { tertutup, simpanTertutup, alihkanFolder } from '$lib/folderTertutup.svelte';
 	import type { Folder } from '$lib/domain/types';
 	import { konfirmasi } from '$lib/konfirmasi.svelte';
 	import { toast } from 'svelte-sonner';
@@ -59,28 +59,9 @@
 		};
 	});
 
-	// Folder yang isinya disembunyikan di pohon; disimpan di peramban ini saja
-	const KUNCI_TERTUTUP = 'nilai.folderTertutup';
-	const tertutup = new SvelteSet<string>(muatTertutup());
-	function muatTertutup(): string[] {
-		try {
-			const v = JSON.parse(localStorage.getItem(KUNCI_TERTUTUP) ?? '[]');
-			return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
-		} catch {
-			return [];
-		}
-	}
-	$effect(() => {
-		try {
-			localStorage.setItem(KUNCI_TERTUTUP, JSON.stringify([...tertutup]));
-		} catch {
-			// penyimpanan peramban tidak tersedia; abaikan
-		}
-	});
-	function alihkan(id: string) {
-		if (tertutup.has(id)) tertutup.delete(id);
-		else tertutup.add(id);
-	}
+	// Folder yang isinya disembunyikan di pohon; dipakai bersama sidebar kelas
+	$effect(simpanTertutup);
+	const alihkan = alihkanFolder;
 	function tutupSemua() {
 		for (const f of appState.folders) tertutup.add(f.id);
 	}
