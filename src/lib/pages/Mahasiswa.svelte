@@ -90,7 +90,7 @@
 	}
 </script>
 
-<Halaman judul="Mahasiswa" keterangan="NIM disimpan sebagai teks, jadi angka nol di depan tidak hilang. NIM ganda ditandai merah.">
+<Halaman judul="Mahasiswa">
 	{#snippet aksi()}
 		<Button variant="outline" disabled={kunci} onclick={() => (bukaTempel = true)}><ClipboardPaste /> Tempel dari Excel</Button>
 		<Button disabled={kunci} onclick={() => tambahBaris()}><Plus /> Tambah mahasiswa</Button>

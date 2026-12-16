@@ -80,7 +80,6 @@
 					<ChevronDown class="size-3 shrink-0 opacity-60" />
 				</DropdownMenu.Trigger>
 				<DropdownMenu.Content align="start" class="max-h-80 min-w-48 overflow-y-auto">
-					<DropdownMenu.Label class="text-muted-foreground font-normal">Folder setingkat</DropdownMenu.Label>
 					{#each subfolder(appState.folders, f.induk ?? null) as s (s.id)}
 						<DropdownMenu.Item onclick={() => sorotFolder(s)}>
 							<FolderIcon class="text-muted-foreground" />
@@ -98,9 +97,6 @@
 				<ChevronDown class="text-muted-foreground size-3 shrink-0" />
 			</DropdownMenu.Trigger>
 			<DropdownMenu.Content align="start" class="max-h-80 min-w-48 overflow-y-auto">
-				<DropdownMenu.Label class="text-muted-foreground font-normal">
-					{jalur.length ? 'Kelas di folder ini' : 'Kelas di tingkat teratas'}
-				</DropdownMenu.Label>
 				{#each kelasSefolder as k (k.id)}
 					{@const aktif = k.id === appState.kelas.id}
 					<DropdownMenu.Item onclick={() => pindahKelas(k.id)}>
