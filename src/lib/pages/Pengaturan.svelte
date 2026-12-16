@@ -4,7 +4,6 @@
 	import { Input } from '$lib/components/ui/input';
 	import { Label } from '$lib/components/ui/label';
 	import { Checkbox } from '$lib/components/ui/checkbox';
-	import { Separator } from '$lib/components/ui/separator';
 	import { appState, pesanGalat } from '$lib/store.svelte';
 	import { router } from '$lib/router.svelte';
 	import { konfirmasi } from '$lib/konfirmasi.svelte';
@@ -96,8 +95,12 @@
 </script>
 
 <Halaman judul="Pengaturan kelas">
-	<div class="grid max-w-xl gap-6">
-		<form onsubmit={simpanNama} class="grid gap-1.5">
+	<div class="grid max-w-2xl gap-4">
+		<form onsubmit={simpanNama} class="panel grid gap-3 p-5">
+			<div>
+				<h2 class="judul-bagian">Nama kelas</h2>
+				<p class="text-muted-foreground mt-0.5 text-[13px]">Nama dan huruf kelas paralel yang tampil di daftar kelas.</p>
+			</div>
 			<div class="grid grid-cols-[1fr_auto_auto] items-center gap-x-2 gap-y-1.5">
 				<Label for="nama-kelas">Nama kelas</Label>
 				<Label for="paralel-kelas">Paralel</Label>
@@ -108,15 +111,15 @@
 			</div>
 		</form>
 
-		<Separator />
-
-		<section class="grid gap-2">
-			<h2 class="text-sm font-medium">Kunci nilai</h2>
-			<p class="text-muted-foreground">
+		<section class="panel grid gap-3 p-5">
+			<div>
+			<h2 class="judul-bagian">Kunci nilai</h2>
+			<p class="text-muted-foreground mt-0.5 text-[13px]">
 				{kelas.terkunci
 					? 'Nilai kelas ini sedang dikunci. Semua perubahan ditolak sampai kunci dibuka.'
 					: 'Kunci nilai setelah final agar tidak berubah tanpa sengaja.'}
 			</p>
+			</div>
 			<div>
 				{#if kelas.terkunci}
 					<Button variant="outline" onclick={() => kunci(false)}>Buka kunci nilai</Button>
@@ -126,15 +129,15 @@
 			</div>
 		</section>
 
-		<Separator />
-
-		<form onsubmit={salin} class="grid gap-2">
-			<h2 class="text-sm font-medium">Salin struktur ke kelas baru</h2>
-			<p class="text-muted-foreground">
+		<form onsubmit={salin} class="panel grid gap-3 p-5">
+			<div>
+			<h2 class="judul-bagian">Salin struktur ke kelas baru</h2>
+			<p class="text-muted-foreground mt-0.5 text-[13px]">
 				Komponen nilai, bobot, batas nilai huruf, serta pilihan dan urutan rekap ikut tersalin. Semua isian nilai, jawaban, nilai
 				remedial, centang tugas, dan adjust dikosongkan.
 			</p>
-			<div class="mt-1 grid grid-cols-[1fr_auto] gap-x-2 gap-y-1.5">
+			</div>
+			<div class="grid grid-cols-[1fr_auto] gap-x-2 gap-y-1.5">
 				<Label for="nama-salin">Nama kelas baru</Label>
 				<Label for="paralel-salin">Paralel</Label>
 				<Input id="nama-salin" bind:value={namaSalin} maxlength={200} placeholder="Pemrograman Web" />
@@ -147,12 +150,12 @@
 			<div><Button type="submit" disabled={proses || !namaSalin.trim()}>Buat salinan</Button></div>
 		</form>
 
-		<Separator />
-
-		<section class="grid gap-2">
-			<h2 class="text-sm font-medium">Hapus kelas</h2>
-			<p class="text-muted-foreground">Menghapus kelas beserta seluruh nilainya. Tidak bisa dibatalkan.</p>
-			<div><Button variant="destructive" onclick={hapus}>Hapus kelas</Button></div>
+		<section class="panel border-destructive/30 flex flex-wrap items-center justify-between gap-3 p-5">
+			<div>
+				<h2 class="judul-bagian text-destructive">Hapus kelas</h2>
+				<p class="text-muted-foreground mt-0.5 text-[13px]">Menghapus kelas beserta seluruh nilainya. Tidak bisa dibatalkan.</p>
+			</div>
+			<Button variant="destructive" onclick={hapus}>Hapus kelas</Button>
 		</section>
 	</div>
 </Halaman>

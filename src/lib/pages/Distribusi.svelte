@@ -55,8 +55,8 @@
 	{:else}
 		<div class="flex flex-wrap items-start gap-6">
 			<section>
-				<h2 class="mb-1.5 text-sm font-medium">Distribusi nilai huruf</h2>
-				<div class="border bg-card">
+				<h2 class="judul-bagian mb-2">Distribusi nilai huruf</h2>
+				<div class="panel">
 					<table class="grid-table">
 						<thead><tr><th>Nilai</th><th class="num">Jumlah</th><th class="num">Persentase</th><th class="w-40"></th></tr></thead>
 						<tbody>
@@ -80,8 +80,8 @@
 			</section>
 
 			<section>
-				<h2 class="mb-1.5 text-sm font-medium">Ringkasan nilai akhir</h2>
-				<div class="border bg-card">
+				<h2 class="judul-bagian mb-2">Ringkasan nilai akhir</h2>
+				<div class="panel">
 					<table class="grid-table">
 						<tbody>
 							<tr><td>Jumlah mahasiswa</td><td class="num">{d.ringkasan.jumlah}</td></tr>
@@ -103,8 +103,8 @@
 			</section>
 
 			<section>
-				<h2 class="mb-1.5 text-sm font-medium">Sebaran nilai akhir</h2>
-				<div class="border bg-card">
+				<h2 class="judul-bagian mb-2">Sebaran nilai akhir</h2>
+				<div class="panel">
 					<table class="grid-table">
 						<thead><tr><th>Rentang</th><th class="num">Jumlah</th><th class="w-40"></th></tr></thead>
 						<tbody>
@@ -122,8 +122,8 @@
 		</div>
 
 		<section class="mt-6">
-			<h2 class="mb-1.5 text-sm font-medium">Statistik per komponen</h2>
-			<div class="inline-block max-w-full overflow-auto border bg-card">
+			<h2 class="judul-bagian mb-2">Statistik per komponen</h2>
+			<div class="inline-block max-w-full overflow-auto panel">
 				<table class="grid-table">
 					<thead>
 						<tr>

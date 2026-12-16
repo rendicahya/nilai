@@ -8,35 +8,35 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Palet: netral hangat (stone) dengan satu aksen hijau-teal tua. Tanpa gradien. */
+/* Palet: netral abu-abu sejuk dengan satu aksen biru. Permukaan putih di atas latar abu muda. Tanpa gradien. */
 :root {
-	--radius: 0.25rem;
-	--background: oklch(0.985 0.002 75);
-	--foreground: oklch(0.22 0.006 60);
+	--radius: 0.375rem;
+	--background: oklch(0.975 0.003 250);
+	--foreground: oklch(0.21 0.015 260);
 	--card: oklch(1 0 0);
-	--card-foreground: oklch(0.22 0.006 60);
+	--card-foreground: oklch(0.21 0.015 260);
 	--popover: oklch(1 0 0);
-	--popover-foreground: oklch(0.22 0.006 60);
-	--primary: oklch(0.42 0.06 190);
-	--primary-foreground: oklch(0.98 0.004 190);
-	--secondary: oklch(0.95 0.004 75);
-	--secondary-foreground: oklch(0.25 0.006 60);
-	--muted: oklch(0.955 0.003 75);
-	--muted-foreground: oklch(0.5 0.008 60);
-	--accent: oklch(0.94 0.012 190);
-	--accent-foreground: oklch(0.28 0.04 190);
-	--destructive: oklch(0.52 0.17 27);
-	--border: oklch(0.89 0.005 75);
-	--input: oklch(0.86 0.006 75);
-	--ring: oklch(0.55 0.06 190);
-	--sidebar: oklch(0.965 0.003 75);
-	--sidebar-foreground: oklch(0.25 0.006 60);
-	--sidebar-primary: oklch(0.42 0.06 190);
-	--sidebar-primary-foreground: oklch(0.98 0.004 190);
-	--sidebar-accent: oklch(0.92 0.006 75);
-	--sidebar-accent-foreground: oklch(0.22 0.006 60);
-	--sidebar-border: oklch(0.89 0.005 75);
-	--sidebar-ring: oklch(0.55 0.06 190);
+	--popover-foreground: oklch(0.21 0.015 260);
+	--primary: oklch(0.5 0.15 255);
+	--primary-foreground: oklch(0.985 0.005 255);
+	--secondary: oklch(0.955 0.005 255);
+	--secondary-foreground: oklch(0.25 0.015 260);
+	--muted: oklch(0.965 0.004 255);
+	--muted-foreground: oklch(0.52 0.015 260);
+	--accent: oklch(0.95 0.025 255);
+	--accent-foreground: oklch(0.35 0.1 255);
+	--destructive: oklch(0.55 0.2 27);
+	--border: oklch(0.915 0.005 255);
+	--input: oklch(0.88 0.007 255);
+	--ring: oklch(0.6 0.13 255);
+	--sidebar: oklch(0.985 0.002 250);
+	--sidebar-foreground: oklch(0.3 0.015 260);
+	--sidebar-primary: oklch(0.5 0.15 255);
+	--sidebar-primary-foreground: oklch(0.985 0.005 255);
+	--sidebar-accent: oklch(0.945 0.006 255);
+	--sidebar-accent-foreground: oklch(0.21 0.015 260);
+	--sidebar-border: oklch(0.915 0.005 255);
+	--sidebar-ring: oklch(0.6 0.13 255);
 
 	/* Warna nilai huruf, diambil dari warna Rekap di spreadsheet */
 	--grade-a: #d9ead3;
@@ -89,21 +89,41 @@
 		@apply border-border outline-ring/50;
 	}
 	body {
-		@apply bg-background text-foreground font-sans antialiased;
+		@apply bg-background text-foreground font-sans text-sm antialiased;
 		font-feature-settings: "tnum" 1;
 	}
 }
 
-/* Tabel nilai bergaya spreadsheet */
 @layer components {
+	/* Permukaan putih berbingkai untuk tabel dan isian */
+	.panel {
+		@apply bg-card overflow-hidden rounded-lg border shadow-xs;
+	}
+	/* Judul bagian di dalam halaman */
+	.judul-bagian {
+		@apply text-foreground text-[13px] font-semibold;
+	}
+
+	/* Tabel nilai bergaya spreadsheet */
 	.grid-table {
 		@apply w-max min-w-full border-separate border-spacing-0 text-[13px];
 	}
 	.grid-table th {
-		@apply bg-muted text-muted-foreground sticky top-0 z-10 border-b border-r px-2 py-1.5 text-left text-xs font-medium whitespace-nowrap;
+		@apply bg-muted text-muted-foreground sticky top-0 z-10 h-9 border-b border-r px-2.5 text-left text-xs font-medium whitespace-nowrap;
 	}
 	.grid-table td {
-		@apply border-b border-r px-2 py-1 whitespace-nowrap;
+		@apply border-b border-r px-2.5 py-1 whitespace-nowrap;
+	}
+	.grid-table tr > :last-child {
+		@apply border-r-0;
+	}
+	.grid-table > tbody:last-child > tr:last-child > td,
+	.grid-table > tfoot > tr:last-child > td {
+		@apply border-b-0;
+	}
+	/* Daftar (bukan isian): baris lebih lega */
+	.grid-table.daftar td {
+		@apply py-2;
 	}
 	.grid-table td.num,
 	.grid-table th.num {

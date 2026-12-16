@@ -71,7 +71,7 @@
 	<Button variant="outline" size="sm" disabled={kunci} onclick={() => aturKolom(null, false)}>Kosongkan semua tugas</Button>
 </div>
 
-<div class="inline-block max-w-full overflow-auto border bg-card">
+<div class="inline-block max-w-full overflow-auto panel">
 	<table class="grid-table">
 		<thead>
 			<tr>

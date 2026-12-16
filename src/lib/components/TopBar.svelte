@@ -12,6 +12,11 @@
 	import Check from '@lucide/svelte/icons/check';
 	import FolderIcon from '@lucide/svelte/icons/folder';
 	import Lock from '@lucide/svelte/icons/lock';
+	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
+	import CloudOff from '@lucide/svelte/icons/cloud-off';
+	import House from '@lucide/svelte/icons/house';
+	import Download from '@lucide/svelte/icons/download';
+	import LogOut from '@lucide/svelte/icons/log-out';
 
 	const status = $derived(
 		{
@@ -48,14 +53,27 @@
 		unduhJSON(namaFileEkspor(t), buatEksporKelas(appState.folders, appState.daftar, t));
 	}
 
-	const pemicu ='hover:bg-muted inline-flex min-w-0 items-center gap-0.5 rounded-sm px-1 py-0.5';
+	const pemicu = 'hover:bg-muted inline-flex h-7 min-w-0 items-center gap-1 rounded-md px-1.5';
+
+	const namaPengguna = $derived(appState.user?.displayName || appState.user?.email || '');
+	const inisial = $derived(
+		namaPengguna
+			.split(/[\s@.]+/)
+			.filter(Boolean)
+			.slice(0, 2)
+			.map((s) => s[0]!.toUpperCase())
+			.join('')
+	);
 </script>
 
-<header class="bg-sidebar flex h-10 shrink-0 items-center gap-1.5 border-b px-3">
-	<a href="#/" class="font-semibold tracking-tight" onclick={() => appState.tutup()}>Nilai</a>
+<header class="bg-card flex h-12 shrink-0 items-center gap-1 border-b px-4 text-[13px]">
+	<a href="#/" class="mr-1 flex items-center gap-2 rounded-md py-1 pr-1.5" onclick={() => appState.tutup()} title="Daftar kelas">
+		<span class="bg-primary text-primary-foreground grid size-6 place-items-center rounded-md text-xs font-bold">N</span>
+		<span class="text-sm font-semibold tracking-tight">Nilai</span>
+	</a>
 	{#if appState.kelas}
 		{#each jalur as f (f.id)}
-			<ChevronRight class="text-muted-foreground size-3.5 shrink-0" />
+			<ChevronRight class="text-muted-foreground/60 size-4 shrink-0" />
 			<DropdownMenu.Root>
 				<DropdownMenu.Trigger class="{pemicu} text-muted-foreground hover:text-foreground" title="Pilih folder setingkat">
 					<span class="max-w-40 truncate">{f.nama}</span>
@@ -73,9 +91,9 @@
 				</DropdownMenu.Content>
 			</DropdownMenu.Root>
 		{/each}
-		<ChevronRight class="text-muted-foreground size-3.5 shrink-0" />
+		<ChevronRight class="text-muted-foreground/60 size-4 shrink-0" />
 		<DropdownMenu.Root>
-			<DropdownMenu.Trigger class="{pemicu} font-medium" title="Pindah ke kelas lain di folder ini">
+			<DropdownMenu.Trigger class="{pemicu} font-semibold" title="Pindah ke kelas lain di folder ini">
 				<span class="truncate">{namaKelas(appState.kelas)}</span>
 				<ChevronDown class="text-muted-foreground size-3 shrink-0" />
 			</DropdownMenu.Trigger>
@@ -93,26 +111,50 @@
 			</DropdownMenu.Content>
 		</DropdownMenu.Root>
 		{#if appState.kelas.terkunci}
-			<span class="text-muted-foreground inline-flex items-center gap-1 text-xs"><Lock class="size-3" /> Terkunci</span>
+			<span class="bg-muted text-muted-foreground ml-1 inline-flex h-6 items-center gap-1 rounded-full px-2 text-xs font-medium">
+				<Lock class="size-3" /> Terkunci
+			</span>
 		{/if}
-		<span
-			class="ml-2 shrink-0 text-xs {appState.statusSimpan === 'gagal'
-				? 'text-destructive'
-				: 'text-muted-foreground'}">{status}</span
-		>
 	{/if}
-	<div class="ml-auto">
+	<div class="ml-auto flex items-center gap-3">
+		{#if appState.kelas}
+			<span
+				class="inline-flex shrink-0 items-center gap-1.5 text-xs {appState.statusSimpan === 'gagal'
+					? 'text-destructive'
+					: 'text-muted-foreground'}"
+				title="Perubahan disimpan otomatis"
+			>
+				{#if appState.statusSimpan === 'menyimpan'}
+					<LoaderCircle class="size-3.5 animate-spin" />
+				{:else if appState.statusSimpan === 'gagal'}
+					<CloudOff class="size-3.5" />
+				{:else if appState.statusSimpan === 'belum'}
+					<span class="size-1.5 rounded-full bg-amber-500"></span>
+				{:else}
+					<Check class="size-3.5" />
+				{/if}
+				{status}
+			</span>
+		{/if}
 		<DropdownMenu.Root>
-			<DropdownMenu.Trigger class="hover:bg-muted rounded-md px-2 py-1 text-xs">
-				{appState.user?.displayName ?? appState.user?.email}
+			<DropdownMenu.Trigger class="hover:bg-muted flex items-center gap-2 rounded-full p-0.5 pr-2" title={namaPengguna}>
+				{#if appState.user?.photoURL}
+					<img src={appState.user.photoURL} alt="" referrerpolicy="no-referrer" class="size-7 rounded-full" />
+				{:else}
+					<span class="bg-accent text-accent-foreground grid size-7 place-items-center rounded-full text-[11px] font-semibold">{inisial}</span>
+				{/if}
+				<span class="hidden max-w-40 truncate sm:inline">{appState.user?.displayName ?? appState.user?.email}</span>
 			</DropdownMenu.Trigger>
-			<DropdownMenu.Content align="end" class="w-56">
-				<DropdownMenu.Label class="text-muted-foreground truncate font-normal">{appState.user?.email}</DropdownMenu.Label>
+			<DropdownMenu.Content align="end" class="w-60">
+				<div class="px-2 py-1.5">
+					<div class="truncate text-[13px] font-medium">{appState.user?.displayName ?? ''}</div>
+					<div class="text-muted-foreground truncate text-xs">{appState.user?.email}</div>
+				</div>
 				<DropdownMenu.Separator />
-				<DropdownMenu.Item onclick={() => router.pergi('/')}>Daftar kelas</DropdownMenu.Item>
-				<DropdownMenu.Item onclick={ekspor} disabled={appState.memuatDaftar}>Ekspor daftar kelas (JSON)</DropdownMenu.Item>
+				<DropdownMenu.Item onclick={() => router.pergi('/')}><House /> Daftar kelas</DropdownMenu.Item>
+				<DropdownMenu.Item onclick={ekspor} disabled={appState.memuatDaftar}><Download /> Ekspor daftar kelas (JSON)</DropdownMenu.Item>
 				<DropdownMenu.Separator />
-				<DropdownMenu.Item onclick={() => appState.keluar()}>Keluar</DropdownMenu.Item>
+				<DropdownMenu.Item onclick={() => appState.keluar()}><LogOut /> Keluar</DropdownMenu.Item>
 			</DropdownMenu.Content>
 		</DropdownMenu.Root>
 	</div>

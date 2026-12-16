@@ -78,7 +78,7 @@
 		</div>
 
 		<h2 class="mb-2 hidden text-sm font-semibold print:block">Rekap nilai — {namaKelas(kelas)}</h2>
-		<div class="inline-block max-w-full overflow-auto border bg-card print:overflow-visible">
+		<div class="inline-block max-w-full overflow-auto panel print:overflow-visible">
 			<table class="grid-table">
 				<thead>
 					<tr>

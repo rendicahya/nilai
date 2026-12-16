@@ -9,9 +9,9 @@
 
 <Halaman judul="Periksa data" keterangan="Data yang kosong, ganda, atau tidak valid. Diperbarui otomatis setiap ada perubahan.">
 	{#if temuan.length === 0}
-		<p class="border bg-card px-4 py-3">Tidak ada masalah yang ditemukan.</p>
+		<p class="panel px-4 py-3">Tidak ada masalah yang ditemukan.</p>
 	{:else}
-		<div class="inline-block max-w-full overflow-auto border bg-card">
+		<div class="inline-block max-w-full overflow-auto panel">
 			<table class="grid-table">
 				<thead><tr><th>Bagian</th><th class="min-w-96">Temuan</th></tr></thead>
 				<tbody>

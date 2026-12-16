@@ -104,7 +104,7 @@
 	</Tabs.List>
 
 	<Tabs.Content value="jawaban">
-		<div class="inline-block max-w-full overflow-auto border bg-card">
+		<div class="inline-block max-w-full overflow-auto panel">
 			<table class="grid-table">
 				<thead>
 					<tr>
@@ -173,7 +173,7 @@
 	</Tabs.Content>
 
 	<Tabs.Content value="kunci">
-		<div class="inline-block max-w-full overflow-auto border bg-card">
+		<div class="inline-block max-w-full overflow-auto panel">
 			<table class="grid-table">
 				<thead>
 					<tr>

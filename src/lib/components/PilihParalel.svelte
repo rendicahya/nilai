@@ -8,7 +8,7 @@
 <select
 	{id}
 	bind:value
-	class="bg-input/20 dark:bg-input/30 border-input focus-visible:border-ring focus-visible:ring-ring/30 h-7 w-20 shrink-0 rounded-md border px-1.5 text-sm outline-none focus-visible:ring-2 md:text-xs/relaxed"
+	class="bg-card dark:bg-input/30 border-input focus-visible:border-ring focus-visible:ring-ring/30 h-8 w-20 shrink-0 rounded-md border px-2 text-[13px] shadow-xs outline-none focus-visible:ring-2"
 >
 	<option value="">—</option>
 	{#each HURUF_PARALEL as h (h)}

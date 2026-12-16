@@ -13,6 +13,17 @@
 	import Periksa from './Periksa.svelte';
 	import Pengaturan from './Pengaturan.svelte';
 	import Plus from '@lucide/svelte/icons/plus';
+	import Users from '@lucide/svelte/icons/users';
+	import ClipboardList from '@lucide/svelte/icons/clipboard-list';
+	import ListChecks from '@lucide/svelte/icons/list-checks';
+	import NotebookText from '@lucide/svelte/icons/notebook-text';
+	import Scale from '@lucide/svelte/icons/scale';
+	import Table from '@lucide/svelte/icons/table';
+	import ChartColumn from '@lucide/svelte/icons/chart-column';
+	import Upload from '@lucide/svelte/icons/upload';
+	import ShieldCheck from '@lucide/svelte/icons/shield-check';
+	import Settings from '@lucide/svelte/icons/settings';
+	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 
 	let { id }: { id: string } = $props();
 
@@ -27,51 +38,76 @@
 	let bukaTambah = $state(false);
 
 	const jenisLabel = { biasa: '', pg: 'PG', tugas: 'Tugas' } as const;
+	const ikonJenis = { biasa: NotebookText, pg: ListChecks, tugas: ClipboardList } as const;
 </script>
 
-{#snippet tautan(path: string, label: string, aktif: boolean, keterangan = '')}
+{#snippet tautan(path: string, label: string, aktif: boolean, Ikon: typeof Users, keterangan = '')}
 	<a
 		href="#/kelas/{id}/{path}"
-		class="flex items-center justify-between gap-2 rounded-sm px-2 py-1 {aktif
-			? 'bg-sidebar-accent text-sidebar-accent-foreground font-medium'
-			: 'hover:bg-sidebar-accent/60'}"
+		aria-current={aktif ? 'page' : undefined}
+		class="group flex h-8 items-center gap-2.5 rounded-md px-2.5 {aktif
+			? 'bg-accent text-accent-foreground font-medium'
+			: 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'}"
 	>
-		<span class="truncate">{label}</span>
-		{#if keterangan}<span class="text-muted-foreground shrink-0 text-[11px]">{keterangan}</span>{/if}
+		<Ikon class="size-4 shrink-0 {aktif ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground'}" />
+		<span class="min-w-0 flex-1 truncate">{label}</span>
+		{#if keterangan}<span class="text-muted-foreground shrink-0 text-[11px] font-normal">{keterangan}</span>{/if}
 	</a>
 {/snippet}
 
+{#snippet judulKelompok(label: string)}
+	<div class="text-muted-foreground mt-5 mb-1 px-2.5 text-[11px] font-semibold tracking-wider uppercase">{label}</div>
+{/snippet}
+
 {#if !kelas}
-	<div class="text-muted-foreground p-6">{appState.memuatKelas ? 'Memuat kelas…' : ''}</div>
+	<div class="text-muted-foreground flex items-center gap-2 p-6">
+		{#if appState.memuatKelas}<LoaderCircle class="size-4 animate-spin" /> Memuat kelas…{/if}
+	</div>
 {:else}
 	<div class="flex h-full">
-		<nav class="bg-sidebar w-56 shrink-0 overflow-y-auto border-r p-2 text-[13px]">
-			{@render tautan('mahasiswa', 'Mahasiswa', hal === 'mahasiswa', String(kelas.mahasiswa.length))}
+		<nav class="bg-sidebar w-60 shrink-0 overflow-y-auto border-r px-3 py-3 text-[13px] print:hidden">
+			{@render tautan('mahasiswa', 'Mahasiswa', hal === 'mahasiswa', Users, String(kelas.mahasiswa.length))}
 
-			<div class="text-muted-foreground mt-4 mb-1 flex items-center justify-between px-2 text-[11px] font-medium uppercase tracking-wide">
+			<div class="text-muted-foreground mt-5 mb-1 flex items-center justify-between pr-1 pl-2.5 text-[11px] font-semibold tracking-wider uppercase">
 				Komponen nilai
 				{#if !kelas.terkunci}
 					<Button variant="ghost" size="icon-xs" title="Tambah komponen" onclick={() => (bukaTambah = true)}><Plus /></Button>
 				{/if}
 			</div>
 			{#each kelas.komponen as k (k.id)}
-				{@render tautan(`komponen/${k.id}`, k.nama, komponenId === k.id, [jenisLabel[k.jenis], k.remedial ? 'Rem.' : ''].filter(Boolean).join(' · '))}
+				{@render tautan(
+					`komponen/${k.id}`,
+					k.nama,
+					komponenId === k.id,
+					ikonJenis[k.jenis],
+					[jenisLabel[k.jenis], k.remedial ? 'Rem.' : ''].filter(Boolean).join(' · ')
+				)}
 			{:else}
-				<p class="text-muted-foreground px-2 text-xs">Belum ada komponen.</p>
+				{#if kelas.terkunci}
+					<p class="text-muted-foreground px-2.5 py-1 text-xs">Belum ada komponen.</p>
+				{:else}
+					<button
+						type="button"
+						class="text-muted-foreground hover:text-foreground hover:border-ring flex h-8 w-full items-center gap-2 rounded-md border border-dashed px-2.5 text-left"
+						onclick={() => (bukaTambah = true)}
+					>
+						<Plus class="size-4" /> Tambah komponen
+					</button>
+				{/if}
 			{/each}
 
-			<div class="text-muted-foreground mt-4 mb-1 px-2 text-[11px] font-medium uppercase tracking-wide">Rekap</div>
-			{@render tautan('bobot', 'Bobot & batas nilai', hal === 'bobot')}
-			{@render tautan('rekap', 'Rekap', hal === 'rekap')}
-			{@render tautan('distribusi', 'Distribusi', hal === 'distribusi')}
+			{@render judulKelompok('Rekap')}
+			{@render tautan('bobot', 'Bobot & batas nilai', hal === 'bobot', Scale)}
+			{@render tautan('rekap', 'Rekap nilai', hal === 'rekap', Table)}
+			{@render tautan('distribusi', 'Distribusi', hal === 'distribusi', ChartColumn)}
 
-			<div class="text-muted-foreground mt-4 mb-1 px-2 text-[11px] font-medium uppercase tracking-wide">Alat</div>
-			{@render tautan('impor', 'Impor nilai', hal === 'impor')}
-			{@render tautan('periksa', 'Periksa data', hal === 'periksa')}
-			{@render tautan('pengaturan', 'Pengaturan kelas', hal === 'pengaturan')}
+			{@render judulKelompok('Alat')}
+			{@render tautan('impor', 'Impor nilai', hal === 'impor', Upload)}
+			{@render tautan('periksa', 'Periksa data', hal === 'periksa', ShieldCheck)}
+			{@render tautan('pengaturan', 'Pengaturan kelas', hal === 'pengaturan', Settings)}
 		</nav>
 
-		<main class="min-w-0 flex-1 overflow-auto">
+		<main class="bg-background min-w-0 flex-1 overflow-auto">
 			{#if hal === 'mahasiswa'}
 				<Mahasiswa {kelas} />
 			{:else if hal === 'komponen' && komponenId}

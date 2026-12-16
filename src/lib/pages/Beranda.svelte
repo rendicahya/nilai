@@ -36,6 +36,8 @@
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import Search from '@lucide/svelte/icons/search';
 	import Lock from '@lucide/svelte/icons/lock';
+	import BookOpen from '@lucide/svelte/icons/book-open';
+	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 
 	const tgl = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -394,7 +396,7 @@
 	<DropdownMenu.Root>
 		<DropdownMenu.Trigger>
 			{#snippet child({ props })}
-				<Button variant="ghost" size="icon-sm" title="Lainnya" {...props}><Ellipsis /></Button>
+				<Button variant="ghost" size="icon-sm" class="text-muted-foreground" title="Lainnya" {...props}><Ellipsis /></Button>
 			{/snippet}
 		</DropdownMenu.Trigger>
 		<DropdownMenu.Content align="end">
@@ -438,7 +440,7 @@
 		type="button"
 		title={id ? undefined : 'Hapus sorotan; kelas dan folder baru dibuat di tingkat teratas'}
 		onclick={() => (appState.folderDipilih = id)}
-		class="rounded-sm px-1 {aktif ? 'text-foreground font-semibold' : 'text-muted-foreground hover:text-foreground'} {sasaran === id
+		class="rounded-sm px-1 py-0.5 {aktif ? 'text-foreground font-medium' : 'text-muted-foreground hover:text-foreground'} {sasaran === id
 			? 'bg-primary/15 outline-primary outline-1'
 			: ''}"
 		ondragover={(e) => lewat(e, id)}
@@ -447,32 +449,32 @@
 	>
 {/snippet}
 
-<div class="mx-auto max-w-5xl px-6 py-6">
-	<div class="flex flex-wrap items-end justify-between gap-3">
+<div class="bg-card border-b">
+	<div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-6 py-4">
 		<div class="min-w-0">
-			<h1 class="-mx-1 flex flex-wrap items-center gap-0.5 text-base">
+			<h1 class="text-lg font-semibold tracking-tight">Daftar kelas</h1>
+			<nav aria-label="Folder yang disorot" class="-mx-1 mt-0.5 flex flex-wrap items-center gap-0.5 text-[13px]">
 				{@render remah(null, 'Semua kelas', !dipilih)}
 				{#each jalur as f (f.id)}
-					<ChevronRight class="text-muted-foreground size-3.5 shrink-0" />
+					<ChevronRight class="text-muted-foreground/60 size-3.5 shrink-0" />
 					{@render remah(f.id, f.nama, f.id === dipilih)}
 				{/each}
-			</h1>
-			<p class="text-muted-foreground text-xs">
-				Kelas dan folder baru dibuat di folder yang disorot. Seret baris ke folder untuk memindahkan.
-			</p>
+			</nav>
 		</div>
-		<div class="flex items-center gap-2">
+		<div class="flex flex-wrap items-center gap-2">
 			<div class="relative">
-				<Search class="text-muted-foreground pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2" />
-				<Input class="w-52 pl-7" placeholder="Cari di semua folder" bind:value={cari} />
+				<Search class="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
+				<Input class="w-60 pl-8" placeholder="Cari folder atau kelas" bind:value={cari} />
 			</div>
 			<Button variant="outline" onclick={() => folderBaru(dipilih)}><FolderPlus /> Folder baru</Button>
 			<Button onclick={() => bukaKelasBaru(dipilih)}><Plus /> Kelas baru</Button>
 		</div>
 	</div>
+</div>
 
-	<div class="mt-4 overflow-x-auto border bg-card">
-			<table class="grid-table">
+<div class="mx-auto max-w-6xl px-6 py-5">
+	<div class="overflow-x-auto panel">
+			<table class="grid-table daftar">
 				<thead>
 					<tr>
 						<th class="w-full">
@@ -494,14 +496,22 @@
 				</thead>
 				<tbody>
 					{#if appState.memuatDaftar && appState.daftar.length === 0 && appState.folders.length === 0}
-						<tr><td colspan="5" class="text-muted-foreground py-6 text-center">Memuat…</td></tr>
+						<tr><td colspan="5" class="text-muted-foreground py-10! text-center"><LoaderCircle class="mr-1.5 inline size-4 animate-spin align-[-3px]" />Memuat…</td></tr>
 					{:else if baris.length === 0}
 						<tr>
-							<td colspan="5" class="text-muted-foreground py-8 text-center">
+							<td colspan="5" class="text-muted-foreground py-12! text-center whitespace-normal">
 								{#if hasilCari}
 									Tidak ada folder atau kelas yang cocok dengan "{cari.trim()}".
 								{:else}
-									Belum ada kelas. Klik <span class="text-foreground font-medium">Kelas baru</span> untuk memulai, atau buat folder dulu.
+									<div class="mx-auto flex max-w-sm flex-col items-center gap-2">
+											<span class="bg-muted grid size-10 place-items-center rounded-full"><BookOpen class="size-5" /></span>
+											<p class="text-foreground font-medium">Belum ada kelas</p>
+											<p>Buat kelas pertama, atau buat folder dulu untuk mengelompokkan kelas per prodi atau tahun akademik.</p>
+											<div class="mt-2 flex gap-2">
+												<Button variant="outline" onclick={() => folderBaru(dipilih)}><FolderPlus /> Folder baru</Button>
+												<Button onclick={() => bukaKelasBaru(dipilih)}><Plus /> Kelas baru</Button>
+											</div>
+										</div>
 								{/if}
 							</td>
 						</tr>
@@ -543,20 +553,20 @@
 										{/if}
 										<button
 											type="button"
-											class="inline-flex min-w-0 items-center gap-1.5 text-left font-medium hover:underline"
+											class="hover:text-primary inline-flex min-w-0 items-center gap-2 text-left font-medium"
 											title={hasilCari ? 'Tampilkan di pohon' : undefined}
 											aria-expanded={!hasilCari && b.punyaIsi ? terbuka : undefined}
 											onclick={() => (hasilCari ? tampilkan(f) : klikFolder(f, b.punyaIsi))}
 										>
 											{#if terbuka}
-												<FolderOpen class="text-muted-foreground size-3.5 shrink-0" />
+												<FolderOpen class="size-4 shrink-0 {f.id === dipilih && !hasilCari ? 'text-primary' : 'text-muted-foreground'}" />
 											{:else}
-												<FolderIcon class="text-muted-foreground size-3.5 shrink-0" />
+												<FolderIcon class="size-4 shrink-0 {f.id === dipilih && !hasilCari ? 'text-primary' : 'text-muted-foreground'}" />
 											{/if}
 											{f.nama}
 										</button>
 										{#if hasilCari || !terbuka}
-											<span class="text-muted-foreground ml-1 text-xs whitespace-nowrap">
+											<span class="text-muted-foreground ml-1.5 text-xs whitespace-nowrap">
 												{#if hasilCari && f.induk}{labelJalur(appState.folders, f.induk)} ·{/if}
 												{isi(f.id)}
 											</span>
@@ -577,8 +587,15 @@
 								<td>
 									<div class="flex items-center gap-1" style="padding-left: {b.tingkat * 1.25}rem">
 										{#if !hasilCari && adaSubfolder}<span class="size-5 shrink-0"></span>{/if}
-										<a class="text-primary font-medium hover:underline" href="#/kelas/{k.id}/mahasiswa">{namaKelas(k)}</a>
-										{#if k.terkunci}<Lock class="text-muted-foreground ml-1 inline size-3" />{/if}
+										<a class="hover:text-primary inline-flex min-w-0 items-center gap-2 font-medium" href="#/kelas/{k.id}/mahasiswa">
+												<BookOpen class="text-muted-foreground size-4 shrink-0" />
+												{namaKelas(k)}
+											</a>
+										{#if k.terkunci}
+												<span class="bg-muted text-muted-foreground ml-1.5 inline-flex items-center gap-1 rounded-full px-1.5 py-px text-[11px]" title="Nilai dikunci">
+													<Lock class="size-3" /> Terkunci
+												</span>
+											{/if}
 										{#if hasilCari && folderSah(appState.folders, k.folder)}
 											<span class="text-muted-foreground ml-1 text-xs">{labelJalur(appState.folders, k.folder)}</span>
 										{/if}
@@ -596,6 +613,9 @@
 				</tbody>
 			</table>
 		</div>
+	<p class="text-muted-foreground mt-3 text-xs">
+		Kelas dan folder baru dibuat di folder yang disorot. Seret baris ke folder untuk memindahkan; klik kanan untuk menu lainnya.
+	</p>
 </div>
 
 <Dialog.Root bind:open={bukaBaru}>

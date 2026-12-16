@@ -9,6 +9,7 @@
 	import { appState } from '$lib/store.svelte';
 	import { router } from '$lib/router.svelte';
 	import { toast } from 'svelte-sonner';
+	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 
 	appState.mulai();
 
@@ -42,7 +43,9 @@
 		</p>
 	</main>
 {:else if !appState.authSiap}
-	<div class="text-muted-foreground p-8">Memuat…</div>
+	<div class="text-muted-foreground flex min-h-screen items-center justify-center gap-2">
+		<LoaderCircle class="size-4 animate-spin" /> Memuat…
+	</div>
 {:else if !appState.user}
 	<Login />
 {:else}

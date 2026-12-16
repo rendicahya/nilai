@@ -82,13 +82,13 @@
 		router.pergi(`/kelas/${kelas.id}/komponen/${komponenId}`);
 	}
 
-	const sel = 'border-input h-7 rounded-md border bg-card px-2';
+	const sel = 'border-input h-8 rounded-md border bg-card px-2 shadow-xs';
 </script>
 
 <Halaman judul="Impor nilai" keterangan="Tempel data dari Excel, lalu nilai dicocokkan per NIM. Titik dan koma sama-sama dibaca sebagai desimal; nilai dibulatkan ke 2 desimal.">
 	<div class="grid max-w-5xl gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
 		<section class="grid content-start gap-2">
-			<h2 class="text-sm font-medium">1. Tempel data</h2>
+			<h2 class="judul-bagian">1. Tempel data</h2>
 			<Textarea bind:value={teks} rows={14} class="font-mono text-xs" placeholder="Salin kolom-kolom dari Excel (termasuk kolom NIM dan nilai), lalu tempel di sini." disabled={kelas.terkunci} />
 			{#if values.length}
 				<p class="text-muted-foreground text-xs">{values.length} baris × {values[0].length} kolom.</p>
@@ -97,7 +97,7 @@
 
 		{#if info && hasil}
 			<section class="grid content-start gap-3">
-				<h2 class="text-sm font-medium">2. Atur impor</h2>
+				<h2 class="judul-bagian">2. Atur impor</h2>
 				<div class="grid grid-cols-[8rem_1fr] items-center gap-x-3 gap-y-2">
 					<span class="text-muted-foreground">Kolom NIM</span>
 					<select class={sel} bind:value={kolomNim}>
@@ -129,8 +129,8 @@
 					{/if}
 				</div>
 
-				<h2 class="mt-2 text-sm font-medium">3. Pratinjau</h2>
-				<div class="border bg-card p-3 text-[13px] leading-relaxed">
+				<h2 class="judul-bagian mt-2">3. Pratinjau</h2>
+				<div class="panel p-3 text-[13px] leading-relaxed">
 					<p><span class="font-semibold">{hasil.cocok}</span> nilai siap diimpor, skala 0–{hasil.skala}.</p>
 					{#if hasil.contoh.length}
 						<p class="text-muted-foreground">Contoh: {hasil.contoh.map((c) => `${c.nim}: ${c.asli} → ${formatNilai(c.hasil)}`).join('; ')}</p>

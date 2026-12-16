@@ -69,8 +69,8 @@
 <Halaman judul="Bobot & batas nilai" keterangan="Nilai akhir = Σ(nilai komponen × bobot) / 100 + adjust, dibatasi 0–100.">
 	<div class="flex flex-wrap items-start gap-6">
 		<section>
-			<h2 class="mb-1.5 text-sm font-medium">Komponen dan bobot</h2>
-			<div class="border bg-card">
+			<h2 class="judul-bagian mb-2">Komponen dan bobot</h2>
+			<div class="panel">
 				<table class="grid-table">
 					<thead>
 						<tr>
@@ -120,10 +120,10 @@
 
 		<section>
 			<div class="mb-1.5 flex items-center justify-between gap-4">
-				<h2 class="text-sm font-medium">Batas nilai huruf</h2>
+				<h2 class="judul-bagian">Batas nilai huruf</h2>
 				<Button variant="ghost" size="sm" disabled={kunci} onclick={resetBatas}>Kembalikan bawaan</Button>
 			</div>
-			<div class="border bg-card">
+			<div class="panel">
 				<table class="grid-table">
 					<thead>
 						<tr><th class="num w-20">Min</th><th class="num w-20">Max</th><th class="w-20">Nilai</th></tr>
@@ -143,11 +143,11 @@
 			</div>
 			<p class="text-muted-foreground mt-1.5 max-w-xs text-xs">Huruf diambil dari Min terbesar yang ≤ nilai akhir.</p>
 
-			<h2 class="mt-5 mb-1.5 text-sm font-medium">Batas lulus</h2>
+			<h2 class="judul-bagian mt-6 mb-2">Batas lulus</h2>
 			<label class="flex items-center gap-2">
 				<span class="text-muted-foreground">Nilai huruf terendah yang lulus</span>
 				<select
-					class="border-input h-7 rounded-md border bg-card px-2"
+					class="border-input h-8 rounded-md border bg-card px-2 shadow-xs"
 					value={kelas.rekap.batasLulus}
 					disabled={kunci}
 					onchange={(e) => appState.ubah((k) => (k.rekap.batasLulus = e.currentTarget.value))}
