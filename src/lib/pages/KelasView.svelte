@@ -38,6 +38,56 @@
 	const kelas = $derived(appState.kelas?.id === id ? appState.kelas : null);
 	let bukaTambah = $state(false);
 
+	// Lebar sidebar bisa digeser lewat pemisahnya; disimpan di peramban
+	const LEBAR_MIN = 200;
+	const LEBAR_MAKS = 600;
+	const LEBAR_AWAL = 288;
+	const KUNCI_LEBAR = 'nilai.lebarSidebar';
+
+	function bacaLebar() {
+		const n = Number(localStorage.getItem(KUNCI_LEBAR));
+		return n >= LEBAR_MIN && n <= LEBAR_MAKS ? n : LEBAR_AWAL;
+	}
+
+	let lebar = $state(bacaLebar());
+	let geser: { x: number; lebar: number } | null = $state(null);
+
+	function aturLebar(n: number) {
+		lebar = Math.round(Math.min(LEBAR_MAKS, Math.max(LEBAR_MIN, n)));
+	}
+	function simpanLebar() {
+		localStorage.setItem(KUNCI_LEBAR, String(lebar));
+	}
+
+	function mulaiGeser(e: PointerEvent) {
+		if (e.button !== 0) return;
+		e.preventDefault();
+		(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+		geser = { x: e.clientX, lebar };
+	}
+	function saatGeser(e: PointerEvent) {
+		if (geser) aturLebar(geser.lebar + e.clientX - geser.x);
+	}
+	function selesaiGeser() {
+		if (!geser) return;
+		geser = null;
+		simpanLebar();
+	}
+	function tombolPemisah(e: KeyboardEvent) {
+		const langkah = e.shiftKey ? 48 : 16;
+		if (e.key === 'ArrowLeft') aturLebar(lebar - langkah);
+		else if (e.key === 'ArrowRight') aturLebar(lebar + langkah);
+		else if (e.key === 'Home') aturLebar(LEBAR_MIN);
+		else if (e.key === 'End') aturLebar(LEBAR_MAKS);
+		else return;
+		e.preventDefault();
+		simpanLebar();
+	}
+	function aturUlangLebar() {
+		lebar = LEBAR_AWAL;
+		simpanLebar();
+	}
+
 	const jenisLabel = { biasa: '', pg: 'PG', tugas: 'Tugas' } as const;
 	const ikonJenis = { biasa: NotebookText, pg: ListChecks, tugas: ClipboardList } as const;
 </script>
@@ -65,8 +115,12 @@
 		{#if appState.memuatKelas}<LoaderCircle class="size-4 animate-spin" /> Memuat kelas…{/if}
 	</div>
 {:else}
-	<div class="flex h-full">
-		<nav class="bg-sidebar w-72 shrink-0 overflow-y-auto border-r px-2 py-3 text-[13px] print:hidden" aria-label="Kelas">
+	<div class="flex h-full {geser ? 'cursor-col-resize select-none' : ''}">
+		<nav
+			class="bg-sidebar shrink-0 overflow-y-auto px-2 py-3 text-[13px] print:hidden"
+			style:width="{lebar}px"
+			aria-label="Kelas"
+		>
 			<PohonKelas aktif={id}>
 			{#snippet menu()}
 			{@render tautan('mahasiswa', 'Mahasiswa', hal === 'mahasiswa', Users, String(kelas.mahasiswa.length))}
@@ -111,6 +165,33 @@
 			{/snippet}
 			</PohonKelas>
 		</nav>
+
+		<!-- Pemisah: seret untuk mengubah lebar, klik ganda untuk lebar semula, atau panah kiri/kanan saat terfokus.
+		     Separator yang bisa difokus adalah widget ARIA yang sah, tetapi Svelte menganggapnya non-interaktif. -->
+		<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+		<div
+			role="separator"
+			aria-orientation="vertical"
+			aria-label="Ubah lebar sidebar"
+			aria-valuenow={lebar}
+			aria-valuemin={LEBAR_MIN}
+			aria-valuemax={LEBAR_MAKS}
+			tabindex="0"
+			title="Seret untuk mengubah lebar sidebar"
+			class="group relative w-px shrink-0 cursor-col-resize bg-border outline-none print:hidden"
+			onpointerdown={mulaiGeser}
+			onpointermove={saatGeser}
+			onpointerup={selesaiGeser}
+			onpointercancel={selesaiGeser}
+			onkeydown={tombolPemisah}
+			ondblclick={aturUlangLebar}
+		>
+			<div
+				class="absolute inset-y-0 -left-1 z-10 w-[9px] transition-colors group-hover:bg-primary/25 group-focus-visible:bg-primary/40 {geser
+					? 'bg-primary/40'
+					: ''}"
+			></div>
+		</div>
 
 		<main class="bg-background min-w-0 flex-1 overflow-auto">
 			{#if hal === 'mahasiswa'}

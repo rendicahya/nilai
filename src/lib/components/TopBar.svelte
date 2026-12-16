@@ -2,15 +2,9 @@
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
 	import { appState } from '$lib/store.svelte';
 	import { router } from '$lib/router.svelte';
-	import { folderSah, jalurFolder, subfolder } from '$lib/domain/folder';
-	import { bandingKelas, namaKelas } from '$lib/domain/kelas';
-	import type { Folder } from '$lib/domain/types';
 	import { buatEksporKelas, namaFileEkspor } from '$lib/domain/eksporKelas';
 	import { unduhJSON } from '$lib/ekspor';
-	import ChevronRight from '@lucide/svelte/icons/chevron-right';
-	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import Check from '@lucide/svelte/icons/check';
-	import FolderIcon from '@lucide/svelte/icons/folder';
 	import Lock from '@lucide/svelte/icons/lock';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import CloudOff from '@lucide/svelte/icons/cloud-off';
@@ -27,33 +21,11 @@
 		}[appState.statusSimpan]
 	);
 
-	const folderKelas = $derived(appState.kelas ? folderSah(appState.folders, appState.kelas.folder) : null);
-	const jalur = $derived(jalurFolder(appState.folders, folderKelas));
-	// Kelas lain di folder yang sama, diurutkan seperti di pohon
-	const kelasSefolder = $derived(
-		appState.daftar.filter((k) => folderSah(appState.folders, k.folder) === folderKelas).sort(bandingKelas)
-	);
-
-	function sorotFolder(f: Folder) {
-		appState.folderDipilih = f.id;
-		appState.tutup();
-		router.pergi('/');
-	}
-
-	function pindahKelas(id: string) {
-		if (id === appState.kelas?.id) return;
-		// Halaman komponen khusus milik kelas ini; selain itu tetap di halaman yang sama
-		const hal = router.bagian[2];
-		router.pergi(`/kelas/${id}${hal && hal !== 'komponen' ? '/' + hal : ''}`);
-	}
-
 	// Folder dan kelas saja (tanpa mahasiswa/nilai) untuk diimpor ke aplikasi lain, mis. Aegis
 	function ekspor() {
 		const t = Date.now();
 		unduhJSON(namaFileEkspor(t), buatEksporKelas(appState.folders, appState.daftar, t));
 	}
-
-	const pemicu = 'hover:bg-muted inline-flex h-7 min-w-0 items-center gap-1 rounded-md px-1.5';
 
 	const namaPengguna = $derived(appState.user?.displayName || appState.user?.email || '');
 	const inisial = $derived(
@@ -71,48 +43,12 @@
 		<span class="bg-primary text-primary-foreground grid size-6 place-items-center rounded-md text-xs font-bold">N</span>
 		<span class="text-sm font-semibold tracking-tight">Nilai</span>
 	</a>
-	{#if appState.kelas}
-		{#each jalur as f (f.id)}
-			<ChevronRight class="text-muted-foreground/60 size-4 shrink-0" />
-			<DropdownMenu.Root>
-				<DropdownMenu.Trigger class="{pemicu} text-muted-foreground hover:text-foreground" title="Pilih folder setingkat">
-					<span class="max-w-40 truncate">{f.nama}</span>
-					<ChevronDown class="size-3 shrink-0 opacity-60" />
-				</DropdownMenu.Trigger>
-				<DropdownMenu.Content align="start" class="max-h-80 min-w-48 overflow-y-auto">
-					{#each subfolder(appState.folders, f.induk ?? null) as s (s.id)}
-						<DropdownMenu.Item onclick={() => sorotFolder(s)}>
-							<FolderIcon class="text-muted-foreground" />
-							<span class="truncate {s.id === f.id ? 'font-medium' : ''}">{s.nama}</span>
-							{#if s.id === f.id}<Check class="ml-auto" />{/if}
-						</DropdownMenu.Item>
-					{/each}
-				</DropdownMenu.Content>
-			</DropdownMenu.Root>
-		{/each}
-		<ChevronRight class="text-muted-foreground/60 size-4 shrink-0" />
-		<DropdownMenu.Root>
-			<DropdownMenu.Trigger class="{pemicu} font-semibold" title="Pindah ke kelas lain di folder ini">
-				<span class="truncate">{namaKelas(appState.kelas)}</span>
-				<ChevronDown class="text-muted-foreground size-3 shrink-0" />
-			</DropdownMenu.Trigger>
-			<DropdownMenu.Content align="start" class="max-h-80 min-w-48 overflow-y-auto">
-				{#each kelasSefolder as k (k.id)}
-					{@const aktif = k.id === appState.kelas.id}
-					<DropdownMenu.Item onclick={() => pindahKelas(k.id)}>
-						<span class="truncate {aktif ? 'font-medium' : ''}">{namaKelas(k)}</span>
-						{#if aktif}<Check class="ml-auto" />{/if}
-					</DropdownMenu.Item>
-				{/each}
-			</DropdownMenu.Content>
-		</DropdownMenu.Root>
-		{#if appState.kelas.terkunci}
-			<span class="bg-muted text-muted-foreground ml-1 inline-flex h-6 items-center gap-1 rounded-full px-2 text-xs font-medium">
+	<div class="ml-auto flex items-center gap-3">
+		{#if appState.kelas?.terkunci}
+			<span class="bg-muted text-muted-foreground inline-flex h-6 items-center gap-1 rounded-full px-2 text-xs font-medium">
 				<Lock class="size-3" /> Terkunci
 			</span>
 		{/if}
-	{/if}
-	<div class="ml-auto flex items-center gap-3">
 		{#if appState.kelas}
 			<span
 				class="inline-flex shrink-0 items-center gap-1.5 text-xs {appState.statusSimpan === 'gagal'
