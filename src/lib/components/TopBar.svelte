@@ -5,6 +5,8 @@
 	import { folderSah, jalurFolder, subfolder } from '$lib/domain/folder';
 	import { bandingKelas, namaKelas } from '$lib/domain/kelas';
 	import type { Folder } from '$lib/domain/types';
+	import { buatEksporKelas, namaFileEkspor } from '$lib/domain/eksporKelas';
+	import { unduhJSON } from '$lib/ekspor';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import Check from '@lucide/svelte/icons/check';
@@ -40,7 +42,13 @@
 		router.pergi(`/kelas/${id}${hal && hal !== 'komponen' ? '/' + hal : ''}`);
 	}
 
-	const pemicu = 'hover:bg-muted inline-flex min-w-0 items-center gap-0.5 rounded-sm px-1 py-0.5';
+	// Folder dan kelas saja (tanpa mahasiswa/nilai) untuk diimpor ke aplikasi lain, mis. Aegis
+	function ekspor() {
+		const t = Date.now();
+		unduhJSON(namaFileEkspor(t), buatEksporKelas(appState.folders, appState.daftar, t));
+	}
+
+	const pemicu ='hover:bg-muted inline-flex min-w-0 items-center gap-0.5 rounded-sm px-1 py-0.5';
 </script>
 
 <header class="bg-sidebar flex h-10 shrink-0 items-center gap-1.5 border-b px-3">
@@ -102,6 +110,8 @@
 				<DropdownMenu.Label class="text-muted-foreground truncate font-normal">{appState.user?.email}</DropdownMenu.Label>
 				<DropdownMenu.Separator />
 				<DropdownMenu.Item onclick={() => router.pergi('/')}>Daftar kelas</DropdownMenu.Item>
+				<DropdownMenu.Item onclick={ekspor} disabled={appState.memuatDaftar}>Ekspor daftar kelas (JSON)</DropdownMenu.Item>
+				<DropdownMenu.Separator />
 				<DropdownMenu.Item onclick={() => appState.keluar()}>Keluar</DropdownMenu.Item>
 			</DropdownMenu.Content>
 		</DropdownMenu.Root>
