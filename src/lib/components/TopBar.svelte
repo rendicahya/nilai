@@ -11,6 +11,11 @@
 	import House from '@lucide/svelte/icons/house';
 	import Download from '@lucide/svelte/icons/download';
 	import LogOut from '@lucide/svelte/icons/log-out';
+	import Sun from '@lucide/svelte/icons/sun';
+	import Moon from '@lucide/svelte/icons/moon';
+	import Maximize from '@lucide/svelte/icons/maximize';
+	import Minimize from '@lucide/svelte/icons/minimize';
+	import { tampilan, alihkanTema, alihkanLayarPenuh, bisaLayarPenuh } from '$lib/tampilan.svelte';
 
 	const status = $derived(
 		{
@@ -68,6 +73,28 @@
 				{status}
 			</span>
 		{/if}
+		<div class="flex items-center">
+			<button
+				type="button"
+				class="text-muted-foreground hover:bg-muted hover:text-foreground grid size-8 place-items-center rounded-md"
+				title={tampilan.gelap ? 'Mode terang' : 'Mode gelap'}
+				aria-label={tampilan.gelap ? 'Mode terang' : 'Mode gelap'}
+				onclick={alihkanTema}
+			>
+				{#if tampilan.gelap}<Sun class="size-4" />{:else}<Moon class="size-4" />{/if}
+			</button>
+			{#if bisaLayarPenuh}
+				<button
+					type="button"
+					class="text-muted-foreground hover:bg-muted hover:text-foreground grid size-8 place-items-center rounded-md"
+					title={tampilan.layarPenuh ? 'Keluar dari layar penuh' : 'Layar penuh'}
+					aria-label={tampilan.layarPenuh ? 'Keluar dari layar penuh' : 'Layar penuh'}
+					onclick={alihkanLayarPenuh}
+				>
+					{#if tampilan.layarPenuh}<Minimize class="size-4" />{:else}<Maximize class="size-4" />{/if}
+				</button>
+			{/if}
+		</div>
 		<DropdownMenu.Root>
 			<DropdownMenu.Trigger class="hover:bg-muted flex items-center gap-2 rounded-full p-0.5 pr-2" title={namaPengguna}>
 				{#if appState.user?.photoURL}

@@ -122,11 +122,11 @@
 						<td></td>
 						<td class="text-right">Adjust</td>
 						{#each r.komponen as k, j (k.id)}
-							<td class="cell-input bg-[#fef9e7]!">
+							<td class="cell-input bg-(--sorot)!">
 								<NilaiInput value={kelas.rekap.adjust[k.id] ?? 0} onsimpan={(v) => setAdjust(k.id, v)} baris={0} kolom="adj-{j}" min={-100} disabled={kunci} />
 							</td>
 						{/each}
-						<td class="cell-input bg-[#fef9e7]!">
+						<td class="cell-input bg-(--sorot)!">
 							<NilaiInput value={kelas.rekap.adjust['akhir'] ?? 0} onsimpan={(v) => setAdjust('akhir', v)} baris={0} kolom="adj-akhir" min={-100} disabled={kunci} />
 						</td>
 						<td></td>
