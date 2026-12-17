@@ -15,9 +15,18 @@ import {
 import { auth, db } from './firebase';
 import type { DokKomponenPraktikum, Folder, Kelas, Komponen, Praktikum, UndanganAsisten } from './domain/types';
 import { folderSah, keturunan } from './domain/folder';
-import { idBaru } from './domain/kelas';
+import { hapusMahasiswa, idBaru } from './domain/kelas';
 import { pengaturanRekapAwal } from './domain/nilai';
 import { infoPraktikum, jsonStabil, normalisasiEmail, pidKelas, pisahKomponen, rencanaSimpan } from './domain/praktikum';
+import { rencanaPindahMahasiswa, type RencanaPindah } from './domain/pindahMahasiswa';
+
+/** Rencana pindah mahasiswa beserta data yang dibutuhkan untuk menulis komponen praktikum kelas tujuan. */
+export interface PindahSiap extends RencanaPindah {
+	pid: string;
+	adaPraktikum: boolean;
+	tersimpan: Map<string, string>;
+	dibuat: Map<string, number>;
+}
 
 export interface RingkasKelas {
 	id: string;
@@ -528,6 +537,59 @@ class Aplikasi {
 			jejak.dibuat.delete(id);
 		}
 		return info;
+	}
+
+	/**
+	 * Menyusun pemindahan mahasiswa dari kelas yang sedang dibuka ke kelas lain (belum menulis apa pun).
+	 * Komponen praktikum kelas tujuan ikut dibaca supaya nilai praktikum juga bisa dipindah.
+	 */
+	async siapkanPindahMahasiswa(tujuanId: string, ids: string[]): Promise<PindahSiap> {
+		const asal = this.kelas;
+		if (!db || !this.user || !asal || this.peran !== 'dosen') throw new Error('Kelas belum dibuka.');
+		if (tujuanId === asal.id) throw new Error('Kelas tujuan sama dengan kelas ini.');
+		const tujuan = await this.ambil(tujuanId);
+		if (tujuan.terkunci) throw new Error('Kelas tujuan terkunci.');
+		const pid = pidKelas(this.user.uid, tujuanId);
+		const snapP = await getDoc(this.dokPraktikum(pid)).catch(() => null);
+		const adaPraktikum = !!snapP?.exists();
+		const tersimpan = new Map<string, string>();
+		const dibuat = new Map<string, number>();
+		if (adaPraktikum) {
+			const snap = await getDocs(this.koleksiKomponenPrak(pid));
+			const docs = snap.docs.map((d) => ({ id: d.id, ...(d.data() as DokKomponenPraktikum) })).sort((x, y) => (x.dibuat ?? 0) - (y.dibuat ?? 0));
+			for (const d of docs) {
+				const k = { ...d.komponen, id: d.id, praktikum: true } as Komponen;
+				tujuan.komponen.push(k);
+				tersimpan.set(d.id, jsonStabil(k));
+				dibuat.set(d.id, d.dibuat ?? 0);
+			}
+		}
+		const rencana = rencanaPindahMahasiswa($state.snapshot(asal) as Kelas, tujuan, ids);
+		return { ...rencana, pid, adaPraktikum, tersimpan, dibuat };
+	}
+
+	/** Menulis kelas tujuan lalu menghapus mahasiswa yang dipindah dari kelas yang sedang dibuka. */
+	async pindahkanMahasiswa(r: PindahSiap) {
+		const asal = this.kelas;
+		if (!db || !asal || this.peran !== 'dosen') throw new Error('Kelas belum dibuka.');
+		if (asal.terkunci) throw new Error('Kelas ini terkunci.');
+		const now = Date.now();
+		const t = { ...r.tujuan, diubah: now };
+		const { milik, praktikum } = pisahKomponen(t.komponen);
+		const batch = writeBatch(db);
+		batch.set(doc(this.koleksi(), t.id), { ...t, komponen: milik });
+		if (r.adaPraktikum) {
+			for (const k of rencanaSimpan(praktikum, r.tersimpan).tulis) {
+				const dok: DokKomponenPraktikum = { komponen: { ...k, praktikum: true }, dibuat: r.dibuat.get(k.id) ?? now, diubah: now, oleh: this.emailku };
+				batch.set(doc(this.koleksiKomponenPrak(r.pid), k.id), dok);
+			}
+			batch.update(this.dokPraktikum(r.pid), { ...infoPraktikum(t), diubah: now });
+		}
+		await batch.commit();
+		const row = this.daftar.find((x) => x.id === t.id);
+		if (row) Object.assign(row, { jumlahMahasiswa: t.mahasiswa.length, diubah: now });
+		this.ubah((k) => hapusMahasiswa(k, r.dipindah));
+		await this.simpanSekarang();
 	}
 
 	/** Dosen menambah asisten praktikum ke kelas yang sedang dibuka (membuat praktikumnya bila belum ada). */
