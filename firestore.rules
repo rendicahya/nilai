@@ -1,7 +1,8 @@
 rules_version = '2';
 
 // Data setiap dosen tersimpan di users/{uid}/kelas/{kelasId} dan users/{uid}/folder/{folderId}, hanya bisa dibaca
-// atau diubah oleh dosen itu sendiri (login Google). Selain itu semua ditolak.
+// atau diubah oleh dosen itu sendiri (login Google). Komponen praktikum ada di praktikum/... dan bisa
+// diakses asisten yang didaftarkan dosen. Selain itu semua ditolak.
 service cloud.firestore {
   match /databases/{database}/documents {
     match /users/{uid}/kelas/{kelasId} {
@@ -31,6 +32,64 @@ service cloud.firestore {
         && request.resource.data.nama.size() > 0
         && request.resource.data.nama.size() <= 200
         && (request.resource.data.induk == null || request.resource.data.induk is string);
+    }
+
+    // Praktikum sebuah kelas: praktikum/{uidDosen}_{kelasId}. Dosen pemilik (uid di depan id) boleh
+    // segalanya. Asisten (email Google terverifikasi yang tercantum di field asisten) hanya boleh membaca
+    // dokumen ini dan membaca/menulis komponen praktikum selama kelas tidak dikunci. Dokumen kelas
+    // milik dosen (users/...) tetap tertutup bagi asisten, jadi komponen nilai dosen tidak terlihat.
+    match /praktikum/{pid} {
+      function milikku() {
+        return request.auth != null && pid.split('_')[0] == request.auth.uid;
+      }
+      function asistenDi(p) {
+        return request.auth != null
+          && request.auth.token.email_verified == true
+          && request.auth.token.email.lower() in p.asisten;
+      }
+
+      allow read: if milikku() || (resource != null && asistenDi(resource.data));
+      allow delete: if milikku();
+      allow create, update: if milikku()
+        && request.resource.data.pemilik == request.auth.uid
+        && pid == request.auth.uid + '_' + request.resource.data.kelasId
+        && request.resource.data.nama is string
+        && request.resource.data.nama.size() > 0
+        && request.resource.data.nama.size() <= 200
+        && request.resource.data.asisten is list
+        && request.resource.data.asisten.size() <= 30
+        && request.resource.data.mahasiswa is list
+        && request.resource.data.terkunci is bool;
+
+      match /komponen/{komponenId} {
+        function induk() {
+          return get(/databases/$(database)/documents/praktikum/$(pid)).data;
+        }
+        function bolehTulis() {
+          return milikku() || (asistenDi(induk()) && induk().terkunci == false);
+        }
+
+        allow read: if milikku() || asistenDi(induk());
+        allow delete: if bolehTulis();
+        allow create, update: if bolehTulis()
+          && request.resource.data.komponen is map
+          && request.resource.data.komponen.id == komponenId
+          && request.resource.data.komponen.praktikum == true
+          && request.resource.data.dibuat is number;
+      }
+    }
+
+    // Penanda untuk asisten: asisten/{email}/kelas/{pid}. Dibaca oleh pemilik email itu,
+    // ditulis oleh dosen pemilik praktikumnya.
+    match /asisten/{email}/kelas/{pid} {
+      allow read: if request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() == email;
+      allow delete: if request.auth != null && pid.split('_')[0] == request.auth.uid;
+      allow create, update: if request.auth != null
+        && pid.split('_')[0] == request.auth.uid
+        && request.resource.data.pid == pid
+        && request.resource.data.nama is string;
     }
 
     match /{document=**} {

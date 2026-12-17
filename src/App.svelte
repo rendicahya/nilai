@@ -21,6 +21,8 @@
 	});
 
 	const kelasId = $derived(router.bagian[0] === 'kelas' ? router.bagian[1] : null);
+	// Praktikum kelas dosen lain yang dibuka sebagai asisten
+	const pidPraktikum = $derived(router.bagian[0] === 'praktikum' ? router.bagian[1] : null);
 
 	// Tautan lama #/folder/<id>: folder tidak punya halaman sendiri lagi, cukup disorot di pohon
 	$effect(() => {
@@ -55,6 +57,10 @@
 			{#if kelasId}
 				{#key kelasId}
 					<KelasView id={kelasId} />
+				{/key}
+			{:else if pidPraktikum}
+				{#key pidPraktikum}
+					<KelasView pid={pidPraktikum} />
 				{/key}
 			{:else}
 				<Beranda />

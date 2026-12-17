@@ -18,7 +18,11 @@
 	import { MAKS_SUB } from '$lib/domain/nilai';
 	import type { Kelas, Komponen } from '$lib/domain/types';
 
-	let { kelas, open = $bindable(false) }: { kelas: Kelas; open: boolean } = $props();
+	let {
+		kelas,
+		open = $bindable(false),
+		praktikum = false
+	}: { kelas: Kelas; open: boolean; /** Komponen praktikum (bisa diisi asisten) */ praktikum?: boolean } = $props();
 
 	let jenis = $state<'biasa' | 'tugas' | 'pg'>('biasa');
 	let nama = $state('');
@@ -63,9 +67,10 @@
 			return;
 		}
 		const baru = k;
+		if (praktikum) baru.praktikum = true;
 		appState.ubah((kl) => kl.komponen.push(baru));
 		open = false;
-		router.pergi(`/kelas/${kelas.id}/komponen/${baru.id}`);
+		router.pergi(`${appState.akar}/komponen/${baru.id}`);
 	}
 </script>
 
@@ -73,7 +78,10 @@
 	<Dialog.Content class="sm:max-w-md">
 		<form onsubmit={buat} class="grid gap-4">
 			<Dialog.Header>
-				<Dialog.Title>Tambah komponen nilai</Dialog.Title>
+				<Dialog.Title>{praktikum ? 'Tambah komponen praktikum' : 'Tambah komponen nilai'}</Dialog.Title>
+				{#if praktikum && appState.peran === 'dosen'}
+					<Dialog.Description>Komponen praktikum bisa dilihat dan diisi oleh asisten praktikum kelas ini.</Dialog.Description>
+				{/if}
 			</Dialog.Header>
 
 			<RadioGroup.Root bind:value={jenis} class="grid gap-2">

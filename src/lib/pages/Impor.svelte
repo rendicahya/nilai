@@ -61,6 +61,8 @@
 			const err = cekNamaKomponen(kelas, n);
 			if (err) return void toast.error(err);
 			const k = komponenBiasa(n);
+			// Asisten hanya bisa membuat komponen praktikum
+			if (appState.peran === 'asisten') k.praktikum = true;
 			komponenId = k.id;
 			appState.ubah((kl) => {
 				kl.komponen.push(k);
@@ -79,7 +81,7 @@
 		}
 		toast.success(`${ringkas.ditulis} nilai diimpor${ringkas.dilewati ? `, ${ringkas.dilewati} dilewati karena sudah berisi` : ''}.`);
 		teks = '';
-		router.pergi(`/kelas/${kelas.id}/komponen/${komponenId}`);
+		router.pergi(`${appState.akar}/komponen/${komponenId}`);
 	}
 
 	const sel = 'border-input h-8 rounded-md border bg-card px-2 shadow-xs';

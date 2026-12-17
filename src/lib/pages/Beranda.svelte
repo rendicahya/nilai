@@ -30,6 +30,7 @@
 	import Lock from '@lucide/svelte/icons/lock';
 	import BookOpen from '@lucide/svelte/icons/book-open';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
+	import FlaskConical from '@lucide/svelte/icons/flask-conical';
 
 	const tgl = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -359,6 +360,40 @@
 	<p class="text-muted-foreground mt-3 text-xs">
 		Kelas dan folder baru dibuat di folder yang disorot. Seret baris ke folder untuk memindahkan; klik kanan untuk menu lainnya.
 	</p>
+
+	{#if appState.daftarAsisten.length}
+		<h2 class="judul-bagian mt-8 mb-2">Praktikum yang Anda asisteni</h2>
+		<div class="overflow-x-auto panel">
+			<table class="grid-table daftar">
+				<thead>
+					<tr>
+						<th class="w-full">Kelas</th>
+						<th>Dosen</th>
+						<th>Terakhir diubah</th>
+					</tr>
+				</thead>
+				<tbody>
+					{#each [...appState.daftarAsisten].sort(bandingKelas) as u (u.pid)}
+						<tr>
+							<td>
+								<a class="hover:text-primary inline-flex min-w-0 items-center gap-2 font-medium" href="#/praktikum/{u.pid}/mahasiswa">
+									<FlaskConical class="text-muted-foreground size-4 shrink-0" />
+									{namaKelas(u)}
+								</a>
+								{#if u.terkunci}
+									<span class="bg-muted text-muted-foreground ml-1.5 inline-flex items-center gap-1 rounded-full px-1.5 py-px text-[11px]" title="Nilai dikunci dosen">
+										<Lock class="size-3" /> Terkunci
+									</span>
+								{/if}
+							</td>
+							<td class="whitespace-nowrap">{u.namaDosen}</td>
+							<td class="text-muted-foreground whitespace-nowrap">{u.diubah ? tgl.format(u.diubah) : ''}</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
+	{/if}
 </div>
 
 <AksiPohon bind:this={ap} />

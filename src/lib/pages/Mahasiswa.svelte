@@ -16,7 +16,8 @@
 	let { kelas }: { kelas: Kelas } = $props();
 
 	const ganda = $derived(nimGanda(kelas));
-	const kunci = $derived(kelas.terkunci);
+	// Asisten praktikum hanya melihat daftar mahasiswa; dosen yang mengelolanya
+	const kunci = $derived(kelas.terkunci || appState.peran === 'asisten');
 	// Kolom nama selebar nama terpanjang (minimal 32 karakter), supaya tidak terpotong di dalam input.
 	const lebarNama = $derived(Math.max(32, ...kelas.mahasiswa.map((m) => m.nama.length)) * 1.1 + 2);
 	let bukaTempel = $state(false);

@@ -26,18 +26,37 @@
 	import ShieldCheck from '@lucide/svelte/icons/shield-check';
 	import Settings from '@lucide/svelte/icons/settings';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
+	import FlaskConical from '@lucide/svelte/icons/flask-conical';
+	import Lock from '@lucide/svelte/icons/lock';
+	import type { Komponen } from '$lib/domain/types';
 
-	let { id }: { id: string } = $props();
+	// id: kelas sendiri (dosen). pid: praktikum kelas dosen lain (asisten).
+	let { id, pid }: { id?: string; pid?: string } = $props();
 
 	$effect(() => {
-		const target = id;
-		untrack(() => void appState.buka(target));
+		const k = id;
+		const p = pid;
+		untrack(() => void (p ? appState.bukaPraktikum(p) : k ? appState.buka(k) : undefined));
 	});
 
+	const asisten = $derived(!!pid);
 	const hal = $derived(router.bagian[2] ?? 'mahasiswa');
 	const komponenId = $derived(hal === 'komponen' ? router.bagian[3] : null);
-	const kelas = $derived(appState.kelas?.id === id ? appState.kelas : null);
+	const kelas = $derived(
+		pid
+			? appState.peran === 'asisten' && appState.pid === pid
+				? appState.kelas
+				: null
+			: appState.peran === 'dosen' && appState.kelas?.id === id
+				? appState.kelas
+				: null
+	);
+	const komponenSendiri = $derived(kelas?.komponen.filter((k) => !k.praktikum) ?? []);
+	const komponenPrak = $derived(kelas?.komponen.filter((k) => k.praktikum) ?? []);
+	// Asisten hanya punya halaman mahasiswa (lihat saja), komponen praktikum, dan impor
+	const halamanAsisten = ['mahasiswa', 'komponen', 'impor'];
 	let bukaTambah = $state(false);
+	let bukaTambahPrak = $state(false);
 
 	// Lebar kolom pohon kelas bisa digeser lewat pemisahnya; disimpan di peramban
 	const LEBAR_MIN = 160;
@@ -95,7 +114,7 @@
 
 {#snippet tautan(path: string, label: string, aktif: boolean, Ikon: typeof Users, keterangan = '')}
 	<a
-		href="#/kelas/{id}/{path}"
+		href="#{appState.akar}/{path}"
 		aria-current={aktif ? 'page' : undefined}
 		class="group flex h-7 items-center gap-2 rounded-md px-2 {aktif
 			? 'bg-accent text-accent-foreground font-medium'
@@ -105,6 +124,36 @@
 		<span class="min-w-0 flex-1 truncate">{label}</span>
 		{#if keterangan}<span class="text-muted-foreground shrink-0 text-[11px] font-normal">{keterangan}</span>{/if}
 	</a>
+{/snippet}
+
+{#snippet daftarKomponen(judul: string, daftar: Komponen[], tambah: () => void)}
+	<div class="text-muted-foreground mt-3 mb-0.5 flex items-center justify-between pr-1 pl-2 text-[11px] font-semibold tracking-wider uppercase">
+		{judul}
+		{#if !kelas?.terkunci}
+			<Button variant="ghost" size="icon-xs" title="Tambah komponen" onclick={tambah}><Plus /></Button>
+		{/if}
+	</div>
+	{#each daftar as k (k.id)}
+		{@render tautan(
+			`komponen/${k.id}`,
+			k.nama,
+			komponenId === k.id,
+			ikonJenis[k.jenis],
+			[jenisLabel[k.jenis], k.remedial ? 'Rem.' : ''].filter(Boolean).join(' · ')
+		)}
+	{:else}
+		{#if kelas?.terkunci}
+			<p class="text-muted-foreground px-2 py-1 text-xs">Belum ada komponen.</p>
+		{:else}
+			<button
+				type="button"
+				class="text-muted-foreground hover:text-foreground hover:border-ring flex h-7 w-full items-center gap-2 rounded-md border border-dashed px-2 text-left"
+				onclick={tambah}
+			>
+				<Plus class="size-4" /> Tambah komponen
+			</button>
+		{/if}
+	{/each}
 {/snippet}
 
 {#snippet judulKelompok(label: string)}
@@ -122,8 +171,26 @@
 			style:width="{lebar}px"
 			aria-label="Daftar kelas"
 		>
-			<div class="text-muted-foreground mb-1 px-2 text-[11px] font-semibold tracking-wider uppercase">Kelas</div>
-			<PohonKelas aktif={id} />
+			{#if asisten}
+				<div class="text-muted-foreground mb-1 px-2 text-[11px] font-semibold tracking-wider uppercase">Praktikum diasisteni</div>
+				{#each appState.daftarAsisten as u (u.pid)}
+					<a
+						href="#/praktikum/{u.pid}/{halamanAsisten.includes(hal) ? hal : 'mahasiswa'}"
+						aria-current={u.pid === pid ? 'page' : undefined}
+						class="flex h-7 items-center gap-2 rounded-md px-2 {u.pid === pid
+							? 'bg-accent text-accent-foreground font-medium'
+							: 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'}"
+						title="{namaKelas(u)} · {u.namaDosen}"
+					>
+						<FlaskConical class="size-4 shrink-0 {u.pid === pid ? 'text-primary' : 'text-muted-foreground'}" />
+						<span class="min-w-0 flex-1 truncate">{namaKelas(u)}</span>
+						{#if u.terkunci}<Lock class="text-muted-foreground size-3 shrink-0" />{/if}
+					</a>
+				{/each}
+			{:else}
+				<div class="text-muted-foreground mb-1 px-2 text-[11px] font-semibold tracking-wider uppercase">Kelas</div>
+				<PohonKelas aktif={id ?? ''} />
+			{/if}
 		</nav>
 
 		<!-- Pemisah: seret untuk mengubah lebar, klik ganda untuk lebar semula, atau panah kiri/kanan saat terfokus.
@@ -157,35 +224,20 @@
 			<div class="text-foreground mb-2 flex items-start gap-2 px-2 font-semibold" title={namaKelas(kelas)}>
 				<span class="min-w-0 flex-1 leading-snug break-words">{namaKelas(kelas)}</span>
 			</div>
+			{#if asisten && appState.praktikum}
+				<p class="text-muted-foreground -mt-1.5 mb-2 px-2 text-xs">Asisten praktikum · dosen {appState.praktikum.namaDosen}</p>
+			{/if}
 		{@render tautan('mahasiswa', 'Mahasiswa', hal === 'mahasiswa', Users, String(kelas.mahasiswa.length))}
 
-		<div class="text-muted-foreground mt-3 mb-0.5 flex items-center justify-between pr-1 pl-2 text-[11px] font-semibold tracking-wider uppercase">
-			Komponen nilai
-			{#if !kelas.terkunci}
-				<Button variant="ghost" size="icon-xs" title="Tambah komponen" onclick={() => (bukaTambah = true)}><Plus /></Button>
-			{/if}
-		</div>
-		{#each kelas.komponen as k (k.id)}
-			{@render tautan(
-				`komponen/${k.id}`,
-				k.nama,
-				komponenId === k.id,
-				ikonJenis[k.jenis],
-				[jenisLabel[k.jenis], k.remedial ? 'Rem.' : ''].filter(Boolean).join(' · ')
-			)}
+		{#if asisten}
+			{@render daftarKomponen('Komponen praktikum', komponenPrak, () => (bukaTambahPrak = true))}
+			{@render judulKelompok('Alat')}
+			{@render tautan('impor', 'Impor nilai', hal === 'impor', Upload)}
 		{:else}
-			{#if kelas.terkunci}
-				<p class="text-muted-foreground px-2 py-1 text-xs">Belum ada komponen.</p>
-			{:else}
-				<button
-					type="button"
-					class="text-muted-foreground hover:text-foreground hover:border-ring flex h-7 w-full items-center gap-2 rounded-md border border-dashed px-2 text-left"
-					onclick={() => (bukaTambah = true)}
-				>
-					<Plus class="size-4" /> Tambah komponen
-				</button>
-			{/if}
-		{/each}
+		{@render daftarKomponen('Komponen nilai', komponenSendiri, () => (bukaTambah = true))}
+		{#if appState.praktikum}
+			{@render daftarKomponen('Praktikum', komponenPrak, () => (bukaTambahPrak = true))}
+		{/if}
 
 		{@render judulKelompok('Rekap')}
 		{@render tautan('bobot', 'Bobot & batas nilai', hal === 'bobot', Scale)}
@@ -196,10 +248,13 @@
 		{@render tautan('impor', 'Impor nilai', hal === 'impor', Upload)}
 		{@render tautan('periksa', 'Periksa data', hal === 'periksa', ShieldCheck)}
 		{@render tautan('pengaturan', 'Pengaturan kelas', hal === 'pengaturan', Settings)}
+		{/if}
 		</nav>
 
 		<main class="bg-background min-w-0 flex-1 overflow-auto">
-			{#if hal === 'mahasiswa'}
+			{#if asisten && !halamanAsisten.includes(hal)}
+				<p class="text-muted-foreground p-6">Halaman ini hanya untuk dosen pengampu.</p>
+			{:else if hal === 'mahasiswa'}
 				<Mahasiswa {kelas} />
 			{:else if hal === 'komponen' && komponenId}
 				{@const k = kelas.komponen.find((x) => x.id === komponenId)}
@@ -225,5 +280,6 @@
 			{/if}
 		</main>
 	</div>
-	<TambahKomponen {kelas} bind:open={bukaTambah} />
+	{#if !asisten}<TambahKomponen {kelas} bind:open={bukaTambah} />{/if}
+	<TambahKomponen {kelas} bind:open={bukaTambahPrak} praktikum />
 {/if}

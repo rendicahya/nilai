@@ -10,6 +10,7 @@
 	import { namaKelas, paralelBerikutnya, salinStruktur } from '$lib/domain/kelas';
 	import { folderSah } from '$lib/domain/folder';
 	import PilihParalel from '$lib/components/PilihParalel.svelte';
+	import AsistenPraktikum from '$lib/components/AsistenPraktikum.svelte';
 	import { untrack } from 'svelte';
 	import type { Kelas } from '$lib/domain/types';
 	import { toast } from 'svelte-sonner';
@@ -128,6 +129,8 @@
 				{/if}
 			</div>
 		</section>
+
+		<AsistenPraktikum />
 
 		<form onsubmit={salin} class="panel grid gap-3 p-5">
 			<div>

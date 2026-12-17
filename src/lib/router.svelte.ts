@@ -1,6 +1,7 @@
 // Router berbasis hash, cocok untuk GitHub Pages (tanpa rewrite server).
 // #/                      pohon folder dan kelas
 // #/kelas/<id>/<hal...>   halaman di dalam kelas
+// #/praktikum/<pid>/<hal...>   praktikum kelas dosen lain, dibuka sebagai asisten
 
 class Router {
 	path = $state(baca());

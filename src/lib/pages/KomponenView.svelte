@@ -130,12 +130,14 @@
 		if (!ok) return;
 		const id = komponen.id;
 		appState.ubah((k) => hapusKomponen(k, id));
-		router.pergi(`/kelas/${kelas.id}/mahasiswa`);
+		router.pergi(`${appState.akar}/mahasiswa`);
 	}
 
 	function geser(arah: number) {
+		// Hanya bertukar dengan komponen milik dosen (komponen praktikum diurutkan menurut waktu dibuat)
 		const i = kelas.komponen.findIndex((x) => x.id === komponen.id);
-		const j = i + arah;
+		let j = i + arah;
+		while (j >= 0 && j < kelas.komponen.length && kelas.komponen[j].praktikum) j += arah;
 		if (j < 0 || j >= kelas.komponen.length) return;
 		appState.ubah((k) => {
 			const [x] = k.komponen.splice(i, 1);
@@ -163,8 +165,10 @@
 			</DropdownMenu.Trigger>
 			<DropdownMenu.Content align="end">
 				<DropdownMenu.Item onclick={() => bukaDialog('nama')}>Ganti nama</DropdownMenu.Item>
-				<DropdownMenu.Item onclick={() => geser(-1)}>Pindah ke atas</DropdownMenu.Item>
-				<DropdownMenu.Item onclick={() => geser(1)}>Pindah ke bawah</DropdownMenu.Item>
+				{#if !komponen.praktikum}
+					<DropdownMenu.Item onclick={() => geser(-1)}>Pindah ke atas</DropdownMenu.Item>
+					<DropdownMenu.Item onclick={() => geser(1)}>Pindah ke bawah</DropdownMenu.Item>
+				{/if}
 				<DropdownMenu.Separator />
 				<DropdownMenu.Item variant="destructive" onclick={hapus}>Hapus komponen</DropdownMenu.Item>
 			</DropdownMenu.Content>
@@ -173,7 +177,11 @@
 
 	{#if kelas.mahasiswa.length === 0}
 		<p class="text-muted-foreground">
-			Belum ada mahasiswa. Isi dulu <a class="text-primary hover:underline" href="#/kelas/{kelas.id}/mahasiswa">daftar mahasiswa</a>.
+			{#if appState.peran === 'asisten'}
+				Belum ada mahasiswa. Daftar mahasiswa diisi oleh dosen pengampu.
+			{:else}
+				Belum ada mahasiswa. Isi dulu <a class="text-primary hover:underline" href="#{appState.akar}/mahasiswa">daftar mahasiswa</a>.
+			{/if}
 		</p>
 	{:else if komponen.jenis === 'biasa'}
 		<GridBiasa {kelas} {komponen} />
